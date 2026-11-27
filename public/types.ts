@@ -10,6 +10,8 @@ export interface TestDataSpec {
   // an array of strings is multiple scenes
   // (currently for tiff only) an array of arrays is multiple scenes with multiple channel sources
   url: string | string[] | string[][];
+  // local file picked by the user (TIFF or HDF5, one file)
+  file?: File;
   /** Optional fallback for JSON volumes which don't specify a value for `times` */
   times?: number;
   /** data type for procedural only */

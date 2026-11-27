@@ -64,8 +64,16 @@
             type="text"
             placeholder="Paste URL"
             aria-label="Source URL" />
-          <button id="source-load-button" class="btn-load" type="submit">Load</button>
+          <button id="source-load-button" class="btn-load" type="submit">Load from URL</button>
         </form>
+        <button
+          id="source-file-button"
+          class="btn-import"
+          type="button"
+          title="Supported files: .tif, .tiff, .ome.tif, .ome.tiff, .h5, .hdf5">
+          Import Local File
+        </button>
+        <input id="source-file-input" type="file" accept=".tif,.tiff,.h5,.hdf5" hidden />
 
         <div class="topbar__right">
           <span class="topbar__label" id="ome-zarr-scale-label">OME-Zarr scale</span>
