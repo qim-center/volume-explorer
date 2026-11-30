@@ -59,6 +59,7 @@ import {
   lutToHistogramValue,
 } from "./app/utils/math";
 import { inferVolumeFileFormat } from "./app/utils/source";
+import { pathToFileType } from "../src/loaders/index";
 
 const CACHE_MAX_SIZE = 1_000_000_000;
 const DEFAULT_CONCURRENCY_LIMIT = 8;
@@ -882,11 +883,6 @@ function main() {
     return;
   }
   view3D = new View3d({ parentElement: el });
-  view3D.setLoadStartHandler((volume) => {
-    if (volume.loadSpecRequired.time === volume.loadSpec.time) {
-      setVolumeLoading(true);
-    }
-  });
   view3D.setBackgroundColor(myState.backgroundColor);
   view3D.setScaleBarPosition(20, 24, ViewportCorner.BOTTOM_RIGHT);
   syncColorInputsToState();
@@ -1029,6 +1025,38 @@ function main() {
     }
   };
 
+  const loadLocalFile = async (file: File) => {
+    const type = pathToFileType(file.name);
+    if (type !== VolumeFileFormat.TIFF && type !== VolumeFileFormat.H5) {
+      setSourceError("Unsupported file type. Supported local files: .tif, .tiff, .ome.tif, .ome.tiff, .h5, .hdf5");
+      return;
+    }
+
+    // clear src param in URL and input box for local files
+    bindSource("");
+    try {
+      setScaleError();
+      setSourceError();
+      setVolumeLoading(true);
+      await loadTestData(file.name, { type, url: "", file });
+    } catch (error) {
+      console.error(error);
+      setSourceError(`Could not load "${file.name}"`);
+      clearView();
+      setVolumeLoading(false);
+    }
+  };
+
+  const sourceFileInput = ui.sourceFileInput;
+  ui.sourceFileButton?.addEventListener("click", () => sourceFileInput?.click());
+  sourceFileInput?.addEventListener("change", () => {
+    const file = sourceFileInput.files?.[0];
+    sourceFileInput.value = "";
+    if (file) {
+      void loadLocalFile(file);
+    }
+  });
+
   let selectOnMouseUp = false;
   sourceUrlInput?.addEventListener("focus", () => {
     sourceUrlInput.select();
@@ -1163,6 +1191,7 @@ function main() {
     onSceneChange: (nextScene: number) => {
       if (myState.loader.length > 1 && myState.scene !== nextScene) {
         myState.scene = nextScene;
+        setVolumeLoading(true);
         void loadVolume(myState.currentImageName, new LoadSpec(), myState.loader[myState.scene]);
       }
     },

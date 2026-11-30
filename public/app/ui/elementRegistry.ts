@@ -4,6 +4,8 @@ export interface AppUiElements {
   sourceUrlInput: HTMLInputElement | null;
   sourceForm: HTMLFormElement | null;
   sourceLoadButton: HTMLButtonElement | null;
+  sourceFileButton: HTMLButtonElement | null;
+  sourceFileInput: HTMLInputElement | null;
   omeZarrScaleSelect: HTMLButtonElement | null;
   omeZarrScaleSelectText: HTMLElement | null;
   omeZarrScaleOptions: HTMLUListElement | null;
@@ -45,6 +47,8 @@ export function getAppUiElements(doc: Document = document): AppUiElements {
     sourceUrlInput: byId("source-url-input"),
     sourceForm: byId("source-form"),
     sourceLoadButton: byId("source-load-button"),
+    sourceFileButton: byId("source-file-button"),
+    sourceFileInput: byId("source-file-input"),
     omeZarrScaleSelect: byId("ome-zarr-scale-select"),
     omeZarrScaleSelectText: byId("ome-zarr-scale-select-text"),
     omeZarrScaleOptions: byId("ome-zarr-scale-options"),

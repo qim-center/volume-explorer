@@ -1,4 +1,4 @@
-import { fromUrl, type GeoTIFF, type GeoTIFFImage } from "geotiff";
+import { fromBlob, fromUrl, type GeoTIFF, type GeoTIFFImage } from "geotiff";
 import { ErrorObject, deserializeError } from "serialize-error";
 
 import {
@@ -76,7 +76,7 @@ export type TiffWorkerParams = {
   sizez: number;
   dimensionOrder: string;
   bytesPerSample: number;
-  url: string;
+  source: string | File;
 };
 
 export type TiffLoadResult = {
@@ -126,21 +126,26 @@ function getOMEDims(imageEl: Element): OMEDims {
 const getBytesPerSample = (type: string): number => (type === "uint8" ? 1 : type === "uint16" ? 2 : 4);
 const getPixelType = (pxSize: number): string => (pxSize === 1 ? "uint8" : pxSize === 2 ? "uint16" : "uint32");
 
+const openTiff = (source: string | File): Promise<GeoTIFF> =>
+  typeof source === "string" ? fromUrl(source, { allowFullFile: true }) : fromBlob(source);
+
 // Despite the class `TiffLoader` extends, this loader is not threadable, since geotiff internally uses features that
 // aren't available on workers. It uses its own specialized workers anyways.
 class TiffLoader extends ThreadableVolumeLoader {
-  private url: string[];
+  private sources: (string | File)[];
   dims?: OMEDims;
 
-  constructor(url: string[]) {
+  constructor(source: string[] | File) {
     super();
-    this.url = url.map(remapUri);
+    this.sources = source instanceof File ? [source] : source.map(remapUri);
   }
 
   private async loadOmeDims(): Promise<OMEDims> {
     if (!this.dims) {
-      const tiff = await fromUrl(this.url[0], { allowFullFile: true }).catch<GeoTIFF>(
-        wrapVolumeLoadError(`Could not open TIFF file at ${this.url[0]}`, VolumeLoadErrorType.NOT_FOUND)
+      const source = this.sources[0];
+      const sourceName = typeof source === "string" ? source : source.name;
+      const tiff = await openTiff(source).catch<GeoTIFF>(
+        wrapVolumeLoadError(`Could not open TIFF file at ${sourceName}`, VolumeLoadErrorType.NOT_FOUND)
       );
       // DO NOT DO THIS, ITS SLOW
       // const imagecount = await tiff.getImageCount();
@@ -180,9 +185,9 @@ class TiffLoader extends ThreadableVolumeLoader {
         // We really have to check each url in the array for sizec to get the total number of channels
         // See combinedNumChannels in ImageInfo below.
         // Also compare with how OMEZarrLoader does this.
-        if (this.url.length > 1) {
+        if (this.sources.length > 1) {
           // if multiple urls, assume one channel per url
-          this.dims.sizec = this.url.length;
+          this.dims.sizec = this.sources.length;
         } else {
           this.dims.sizec = shape[shape.length - 4] ?? 1;
         }
@@ -234,7 +239,7 @@ class TiffLoader extends ThreadableVolumeLoader {
     const tilesizey = Math.floor(targetSize / atlasDims.y);
 
     // load tiff and check metadata
-    const numChannelsPerSource = this.url.length > 1 ? Array(this.url.length).fill(1) : [dims.sizec];
+    const numChannelsPerSource = this.sources.length > 1 ? Array(this.sources.length).fill(1) : [dims.sizec];
 
     const imgdata: ImageInfo = {
       name: dims.name,
@@ -300,7 +305,7 @@ class TiffLoader extends ThreadableVolumeLoader {
             sizez: volumeSize.z,
             dimensionOrder: dims.dimensionorder,
             bytesPerSample: getBytesPerSample(dims.pixeltype),
-            url: this.url[source],
+            source: this.sources[source],
           };
 
           const worker = new Worker(new URL("../workers/FetchTiffWorker", import.meta.url), { type: "module" });

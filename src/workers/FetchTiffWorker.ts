@@ -1,4 +1,4 @@
-import { fromUrl } from "geotiff";
+import { fromBlob, fromUrl } from "geotiff";
 import { serializeError } from "serialize-error";
 
 import type { TiffLoadResult, TiffWorkerParams } from "../loaders/TiffLoader.js";
@@ -84,7 +84,8 @@ async function loadTiffChannel(e: MessageEvent<TiffWorkerParams>): Promise<TiffL
   const dimensionOrder = e.data.dimensionOrder;
   const bytesPerSample = e.data.bytesPerSample;
 
-  const tiff = await fromUrl(e.data.url, { allowFullFile: true });
+  const source = e.data.source;
+  const tiff = await (typeof source === "string" ? fromUrl(source, { allowFullFile: true }) : fromBlob(source));
 
   // load the images of this channel from the tiff
   // today assume TCZYX so the slices are already in order.
