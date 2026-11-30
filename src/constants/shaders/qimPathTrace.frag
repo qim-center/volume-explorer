@@ -164,10 +164,22 @@ void albedoExtinction(float intensity, out vec3 albedo, out float extinction) {
 
 // Samples a direction towards an emitter from position and also returns emitted radiance from that emitter towards position
 vec3 sampleEmitterDirection(vec3 position, out float pdf, out vec3 radiance, inout uint randState)  {
-  radiance = vec3(12.0);
-  pdf = 1.0;
+  float u = rnd(randState);
+  
+  if (u < 0.33) {
+    radiance = vec3(18.0);
+    pdf = 0.33;
+    return normalize(vec3(1.0, -1.0, 1.0));
+  } else if (u < 0.66) {
+    radiance = vec3(12.0);
+    pdf = 0.33;
+    return normalize(vec3(-1.0, 0.0, 1.0));
+  } else {
+    radiance = vec3(8.0);
+    pdf = 0.34;
+    return normalize(vec3(1.0, 1.0, 1.0));
+  }
 
-  return normalize(vec3(1.0, -1.0, 1.0));
 }
 
 

@@ -169,7 +169,7 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
     }
 
     if (dirtyFlags & SettingsFlags.CAMERA) {
-      this.updateExposure(this.settings.brightness);
+      this.settings.brightness
     }
 
     if (dirtyFlags & SettingsFlags.MASK_ALPHA) {
@@ -239,7 +239,8 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
     // post processing will be done by ThreeJsPanel 
     // (since this.get3DObject returns the post process quad),
     // so we just need to set the relevant uniforms.
-    this.postProcessUniforms.tHdr.value = pong.texture;
+    this.postProcessUniforms.rawImage.value = pong.texture;
+    this.postProcessUniforms.whitePoint.value = 2.0;
 
     this.sampleCount += 1;
     this.renderUpdateListener?.(this.sampleCount);
