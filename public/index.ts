@@ -902,9 +902,6 @@ function main() {
     return;
   }
   view3D = new View3d({ parentElement: el });
-  view3D.setLoadStartHandler(() => {
-    setVolumeLoading(true);
-  });
   view3D.setBackgroundColor(myState.backgroundColor);
   view3D.setScaleBarPosition(20, 24, ViewportCorner.BOTTOM_RIGHT);
   syncColorInputsToState();
@@ -1217,6 +1214,7 @@ function main() {
     onSceneChange: (nextScene: number) => {
       if (myState.loader.length > 1 && myState.scene !== nextScene) {
         myState.scene = nextScene;
+        setVolumeLoading(true);
         void loadVolume(myState.currentImageName, new LoadSpec(), myState.loader[myState.scene]);
       }
     },
