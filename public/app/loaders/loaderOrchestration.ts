@@ -3,6 +3,7 @@ import {
   IVolumeLoader,
   LoadSpec,
   RawArrayInfo,
+  TiffLoader,
   Volume,
   VolumeFileFormat,
   VolumeMaker,
@@ -81,6 +82,19 @@ export function createLoaderOrchestration(options: LoaderOrchestrationOptions) {
     }
 
     await loaderContext.onOpen();
+
+    if (data.file) {
+      // TIFF reads the file in slices on its own workers; HDF5 reads it whole, so a blob URL works with its fetch
+      if (data.type === VolumeFileFormat.TIFF) {
+        return [new TiffLoader(data.file)];
+      }
+      const blobUrl = URL.createObjectURL(data.file);
+      try {
+        return [await loaderContext.createLoader(blobUrl, { fileType: data.type })];
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    }
 
     const loaderOptions: Partial<CreateLoaderOptions> = {};
     if (Array.isArray(data.url)) {
