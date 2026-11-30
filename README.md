@@ -71,8 +71,10 @@ Data is loaded over HTTP(S), so the server must allow CORS requests from the exp
 | `opacity` | 0–100 |
 | `grid` | `1` shows the grid |
 | `bg` | Background color as hex, e.g. `000000` |
+| `time` | Time step (frame index) of a time series |
 | `hidden` | `true` hides the UI |
 | `turntable` | `true` rotates the camera |
+| `play` | `true` plays the time series |
 | `maxActiveRequests` | Number of concurrent data fetches |
 
 

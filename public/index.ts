@@ -80,6 +80,7 @@ const TEST_DATA = DEFAULT_TEST_DATA as Record<string, TestDataSpec>;
 const urlParams = readUrlParams();
 // view settings from a shared link, applied at start
 let pendingView: ViewParams | null = Object.keys(urlParams.view).length ? urlParams.view : null;
+let waitingToPlay = urlParams.launch.play ?? false;
 
 let view3D: View3d;
 
@@ -769,6 +770,12 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
     restoreViewOnFirstData(v);
   }
 
+  // `play` launch parameter: playback starts once the volume is loaded
+  if (waitingToPlay && v.isLoaded()) {
+    waitingToPlay = false;
+    timeController.startPlayback();
+  }
+
   view3D.redraw();
 }
 
@@ -920,6 +927,7 @@ function captureViewParams(): ViewParams {
     opacity: unlessDefault(Math.round(myState.density), DEFAULT_STATE.density),
     grid: unlessDefault(myState.showBoundingBox, DEFAULT_STATE.showBoundingBox),
     bg: unlessDefault(rgb01ToHex(myState.backgroundColor), rgb01ToHex(DEFAULT_STATE.backgroundColor)),
+    time: unlessDefault(myState.currentFrame, 0),
   };
 
   // the histogram opacity points are only written when they differ from the automatic ramp
@@ -971,6 +979,10 @@ function restoreViewOnFirstData(volume: Volume) {
 
   if (view.view) {
     setViewMode?.(view.view);
+  }
+
+  if (view.time) {
+    timeController.goToFrame(Math.min(view.time, timeController.getNumberOfTimesteps() - 1));
   }
 
   const slice = view.slice;
@@ -1067,6 +1079,18 @@ function main() {
     });
     appLayout?.addEventListener("mouseleave", () => {
       view3D.setAutoRotate(true);
+    });
+  }
+
+  if (urlParams.launch.play) {
+    const appLayout = document.querySelector(".app");
+    appLayout?.addEventListener("mouseenter", () => {
+      timeController.stopPlayback();
+    });
+    appLayout?.addEventListener("mouseleave", () => {
+      if (!waitingToPlay) {
+        timeController.startPlayback();
+      }
     });
   }
 

@@ -93,10 +93,12 @@ const VIEW = {
   opacity: integer(0, 100),
   grid: flag,
   bg: hexColor,
+  time: integer(0),
 };
 
 const LAUNCH = {
   turntable: flag,
+  play: flag,
   maxActiveRequests: integer(1),
 };
 

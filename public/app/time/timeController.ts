@@ -118,6 +118,7 @@ export function createTimeController(options: TimeControllerOptions) {
     goToFrame,
     resetForVolume,
     setupTimeControls,
+    startPlayback,
     stopPlayback,
     updateTimeUI,
   };
