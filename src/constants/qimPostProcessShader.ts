@@ -3,8 +3,6 @@ import qimPostProcess from "./shaders/qimPostProcess.frag";
 export const qimPostProcessFragmentShaderSrc = qimPostProcess;
 
 export const qimPostProcessUniforms = () => ({
-  tHdr: {
-    type: "t",
-    value: null as any,
-  },
+  rawImage: { type: "t", value: null as any },
+  whitePoint: { type: "f", value: 1.0, },
 });
