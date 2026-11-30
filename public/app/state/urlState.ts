@@ -36,10 +36,10 @@ const oneOf = <T extends string>(values: T[]): Codec<T> => ({
   format: (value) => value.toLowerCase(),
 });
 
-const list = <T>(item: Codec<T>, lengths: number[]): Codec<T[]> => ({
+const list = <T>(item: Codec<T>, isValidLength: (length: number) => boolean): Codec<T[]> => ({
   parse: (raw) => {
     const values = raw.split(",").map(item.parse);
-    return lengths.includes(values.length) && !values.includes(undefined) ? (values as T[]) : undefined;
+    return isValidLength(values.length) && !values.includes(undefined) ? (values as T[]) : undefined;
   },
   format: (values) => values.map(item.format).join(","),
 });
@@ -58,6 +58,18 @@ const hexColor: Codec<string> = {
   format: (value) => value.replace("#", ""),
 };
 
+// a histogram opacity point as intensity:opacity, opacity 0-1
+const opacityPoint: Codec<Range> = {
+  parse: (raw) => {
+    const parts = raw.split(":");
+    const [value, opacity] = parts.map(number.parse);
+    return parts.length === 2 && value !== undefined && opacity !== undefined && opacity >= 0 && opacity <= 1
+      ? [value, opacity]
+      : undefined;
+  },
+  format: ([value, opacity]) => `${number.format(value)}:${number.format(opacity)}`,
+};
+
 const scale: Codec<ScaleParam> = {
   parse: (raw) => (raw === "last" ? "last" : integer(0).parse(raw)),
   format: String,
@@ -70,14 +82,14 @@ const DATA = {
 
 const VIEW = {
   view: oneOf<CameraMode>(["3D", "X", "Y", "Z", "ORTHO"]),
-  slice: list(integer(0), [1, 3]), 
-  crop: list(range(integer(0)), [3]), 
-  cam: list(number, [9, 10]), 
+  slice: list(integer(0), (n) => n === 1 || n === 3),
+  crop: list(range(integer(0)), (n) => n === 3),
+  cam: list(number, (n) => n === 9 || n === 10),
   colormap: text,
   invert: flag,
   cmrange: range(integer(0, 255)),
   cmlock: flag,
-  transparency: range(number),
+  transparency: list(opacityPoint, (n) => n >= 2),
   opacity: integer(0, 100),
   grid: flag,
   bg: hexColor,

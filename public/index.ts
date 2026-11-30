@@ -8,6 +8,7 @@ import GUI from "lil-gui";
 
 import { colormaps as colorizercolormaps, features as colorizerfeatures } from "./colorizer";
 import {
+  Histogram,
   ImageInfo,
   IVolumeLoader,
   LoadSpec,
@@ -22,24 +23,28 @@ import {
 import { TestDataSpec } from "./types";
 import VolumeLoaderContext from "../src/workers/VolumeLoaderContext";
 import { DATARANGE_UINT8, ColorizeFeature } from "../src/types";
+import FileSaver from "../src/FileSaver";
 import {
   CameraMode,
   CROP_AXES,
   CropAxis,
   cropAxisStateKeys,
   createHistogramSelection,
+  createLinearHistogramOpacityPoints,
   createInitialState,
   DEFAULT_TEST_DATA,
 } from "./app/state/stateService";
 import { buildViewLink, Range, readUrlParams, ScaleParam, updateAddressBar, ViewParams } from "./app/state/urlState";
 import { createCropSliceManager } from "./app/crop/cropSliceManager";
+import { createTimeController } from "./app/time/timeController";
+import { exportCroppedVolumeToTiff } from "./app/export/cropExport";
 import { getSourceLoadErrorMessage, SCALE_TOO_LARGE_MESSAGE } from "./app/errors/errorHandling";
 import {
   removeFolderByName as removeAdvancedGuiFolderByName,
   setupAdvancedGui,
   updateChannelIsovalueRange,
 } from "./app/gui/advancedGuiBuilder";
-import { bindPlaybackAndRenderControls, bindPrimaryViewControls } from "./app/ui/eventBinder";
+import { bindRenderControls, bindPrimaryViewControls } from "./app/ui/eventBinder";
 import { setupRangeFillSync } from "./app/ui/sliderFill";
 import { getAppUiElements } from "./app/ui/elementRegistry";
 import { setupExportMenu } from "./app/ui/exportMenu";
@@ -50,7 +55,13 @@ import { createHistogramController } from "./app/histogram/histogramController";
 import { createColormapController } from "./app/colormap/colormapController";
 import { createLoaderOrchestration } from "./app/loaders/loaderOrchestration";
 import { hexToRgb01, rgb01ToHex } from "./app/utils/color";
-import { densitySliderToView3D, gammaSliderToImageValues, histogramBinToLut } from "./app/utils/math";
+import {
+  densitySliderToView3D,
+  gammaSliderToImageValues,
+  histogramBinToLut,
+  histogramValueToLut,
+  lutToHistogramValue,
+} from "./app/utils/math";
 import { inferVolumeFileFormat } from "./app/utils/source";
 
 const CACHE_MAX_SIZE = 1_000_000_000;
@@ -58,7 +69,6 @@ const DEFAULT_CONCURRENCY_LIMIT = 8;
 const PREFETCH_CONCURRENCY_LIMIT = 3;
 const PREFETCH_DISTANCE: [number, number, number, number] = [5, 5, 5, 5];
 const MAX_PREFETCH_CHUNKS = 25;
-const PLAYBACK_INTERVAL = 80;
 
 // histogram percentiles of the automatic transparency range set when data arrives
 const AUTO_LUT_MIN_PERCENTILE = 0.5;
@@ -119,8 +129,6 @@ const MAX_ACTIVE_REQUESTS = urlParams.launch.maxActiveRequests ?? DEFAULT_CONCUR
 
 const loaderContext = new VolumeLoaderContext(CACHE_MAX_SIZE, MAX_ACTIVE_REQUESTS, PREFETCH_CONCURRENCY_LIMIT);
 
-const getNumberOfTimesteps = (): number => myState.totalFrames || myState.volume.imageInfo.times;
-
 const histogramSelection = createHistogramSelection();
 let histogramController: ReturnType<typeof createHistogramController> | null = null;
 let colormapController: ReturnType<typeof createColormapController> | null = null;
@@ -132,6 +140,11 @@ const cropSliceManager = createCropSliceManager({
     syncCropHandlesFromState();
     updateOmeZarrScaleSelect(myState.volume);
   },
+});
+const timeController = createTimeController({
+  state: myState,
+  getView3D: () => view3D,
+  setSyncMultichannelLoading,
 });
 
 function applyCropRegionFromState() {
@@ -147,6 +160,22 @@ function getCropRegionFromState() {
     zmin: myState.cropZmin,
     zmax: myState.cropZmax,
   };
+}
+
+// exports the enabled channels at the loaded scale level, regardless of view mode
+function exportCroppedVolume() {
+  const channelIndices = myState.channelGui.flatMap((channel, index) => (channel.enabled ? [index] : []));
+  const crop = {
+    x: cropSliceManager.getCropAxisBounds("x"),
+    y: cropSliceManager.getCropAxisBounds("y"),
+    z: cropSliceManager.getCropAxisBounds("z"),
+  };
+  try {
+    const { blob, fileName } = exportCroppedVolumeToTiff(myState.volume, channelIndices, crop);
+    FileSaver.save(blob, fileName);
+  } catch (error) {
+    setUiNote(error instanceof Error ? error.message : String(error));
+  }
 }
 
 function syncCropHandlesFromState() {
@@ -294,32 +323,6 @@ function removeFolderByName(name: string) {
   removeAdvancedGuiFolderByName(gui, name);
 }
 
-function updateTimeUI() {
-  const totalFrames = getNumberOfTimesteps();
-
-  const timeSlider = document.getElementById("timeSlider") as HTMLInputElement;
-  if (timeSlider) {
-    timeSlider.max = `${totalFrames - 1}`;
-  }
-  const timeInput = document.getElementById("timeValue") as HTMLInputElement;
-  if (timeInput) {
-    timeInput.max = `${totalFrames - 1}`;
-  }
-
-  const playBtn = document.getElementById("playBtn");
-  if (totalFrames < 2) {
-    (playBtn as HTMLButtonElement).disabled = true;
-  } else {
-    (playBtn as HTMLButtonElement).disabled = false;
-  }
-  const pauseBtn = document.getElementById("pauseBtn");
-  if (totalFrames < 2) {
-    (pauseBtn as HTMLButtonElement).disabled = true;
-  } else {
-    (pauseBtn as HTMLButtonElement).disabled = false;
-  }
-}
-
 function updateScenesUI() {
   const maxSceneIndex = myState.loader.length - 1;
   const sceneInput = document.getElementById("sceneValue") as HTMLInputElement;
@@ -375,8 +378,7 @@ function showChannelUI(volume: Volume) {
             const hist = volume.getHistogram(j) as any;
             const bins = hist?.bins ?? hist?.histogram;
             const maxBin = bins ? bins.length : 0;
-            histogramSelection.minBin = 0;
-            histogramSelection.maxBin = maxBin;
+            histogramSelection.points = createLinearHistogramOpacityPoints(0, maxBin);
             drawHistogramFromVolume(volume, 0);
           }
         };
@@ -393,8 +395,7 @@ function showChannelUI(volume: Volume) {
           applyColormapToChannel(volume, j);
           view3D.updateLuts(volume);
           if (j === 0) {
-            histogramSelection.minBin = hmin;
-            histogramSelection.maxBin = hmax;
+            histogramSelection.points = createLinearHistogramOpacityPoints(hmin, hmax);
             drawHistogramFromVolume(volume, 0);
           }
         };
@@ -411,8 +412,7 @@ function showChannelUI(volume: Volume) {
           applyColormapToChannel(volume, j);
           view3D.updateLuts(volume);
           if (j === 0) {
-            histogramSelection.minBin = b;
-            histogramSelection.maxBin = e;
+            histogramSelection.points = createLinearHistogramOpacityPoints(b, e);
             drawHistogramFromVolume(volume, 0);
           }
         };
@@ -429,8 +429,7 @@ function showChannelUI(volume: Volume) {
           applyColormapToChannel(volume, j);
           view3D.updateLuts(volume);
           if (j === 0) {
-            histogramSelection.minBin = hmin;
-            histogramSelection.maxBin = hmax;
+            histogramSelection.points = createLinearHistogramOpacityPoints(hmin, hmax);
             drawHistogramFromVolume(volume, 0);
           }
         };
@@ -448,8 +447,7 @@ function showChannelUI(volume: Volume) {
           applyColormapToChannel(volume, j);
           view3D.updateLuts(volume);
           if (j === 0) {
-            histogramSelection.minBin = hmin;
-            histogramSelection.maxBin = hmax;
+            histogramSelection.points = createLinearHistogramOpacityPoints(hmin, hmax);
             drawHistogramFromVolume(volume, 0);
           }
         };
@@ -675,41 +673,94 @@ function loadImageData(jsonData: ImageInfo, volumeData: Uint8Array[]) {
   return vol;
 }
 
+let displayedVolume: Volume | null = null;
+let displayedHistograms: Histogram[] = [];
+let displayedDimsKey = "";
+
+function getDimsKey(volume: Volume): string {
+  const { volumeSize, subregionSize, subregionOffset } = volume.imageInfo;
+  return [...volumeSize.toArray(), ...subregionSize.toArray(), ...subregionOffset.toArray()].join(",");
+}
+
+function remapDisplayRangesToHistogram(previous: Histogram, next: Histogram) {
+  const remapBin = (bin: number): number =>
+    Math.min(next.getNumBins(), Math.max(0, next.findFractionalBinOfValue(previous.getValueFromBinIndex(bin))));
+  const remapLut = (lut: number): number => histogramValueToLut(next, lutToHistogramValue(previous, lut));
+
+  // keep histogram opacity points on the same data values across timesteps and omezarr levels
+  for (const point of histogramSelection.points) {
+    point.bin = remapBin(point.bin);
+  }
+  myState.colormapMin = remapLut(myState.colormapMin);
+  myState.colormapMax = remapLut(myState.colormapMax);
+}
+
 function onChannelDataArrived(v: Volume, channelIndex: number) {
-  const currentVol = v; // myState.volume;
+  if (displayedVolume !== v) {
+    displayedVolume = v;
+    displayedHistograms = [];
+    displayedDimsKey = "";
+  }
+
   const hist = v.getHistogram(channelIndex);
-  const hmin = hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE);
-  const hmax = hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE);
-  const lut = view3D.isHistogramDisabled()
-    ? new Lut().createNoTransparency()
-    : new Lut().createFromMinMax(scaleHistogramBinToLut(v, channelIndex, hmin), scaleHistogramBinToLut(v, channelIndex, hmax));
-  v.setLut(channelIndex, lut);
+  const previousHist = displayedHistograms[channelIndex];
+  displayedHistograms[channelIndex] = hist;
+  const rangeChanged =
+    !previousHist || previousHist.getDataMin() !== hist.getDataMin() || previousHist.getDataMax() !== hist.getDataMax();
 
-  view3D.onVolumeData(currentVol, [channelIndex]);
-  view3D.setVolumeChannelEnabled(currentVol, channelIndex, myState.channelGui[channelIndex].enabled);
+  if (!previousHist) {
+    const hmin = hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE);
+    const hmax = hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE);
+    // 2D views show the plain values; the transparency ramp is only for the 3D view
+    const lut = view3D.isHistogramDisabled()
+      ? new Lut().createNoTransparency()
+      : new Lut().createFromMinMax(scaleHistogramBinToLut(v, channelIndex, hmin), scaleHistogramBinToLut(v, channelIndex, hmax));
+    v.setLut(channelIndex, lut);
 
-  view3D.updateActiveChannels(currentVol);
-  applyColormapToChannel(currentVol, channelIndex);
-  view3D.updateLuts(currentVol);
+    if (channelIndex === 0) {
+      histogramSelection.points = createLinearHistogramOpacityPoints(hmin, hmax);
+    }
+  } else if (rangeChanged && channelIndex === 0) {
+    remapDisplayRangesToHistogram(previousHist, hist);
+  }
 
-  if (currentVol.isLoaded()) {
-    console.log("currentVol with name " + currentVol.name + " is loaded");
+  view3D.onVolumeData(v, [channelIndex]);
+  view3D.setVolumeChannelEnabled(v, channelIndex, myState.channelGui[channelIndex].enabled);
+  view3D.updateActiveChannels(v);
+
+  // with an unchanged data range the lut and colormap palette are still valid for the new data
+  if (rangeChanged) {
+    if (previousHist && channelIndex === 0) {
+      // the remapped colormap range is shared by every channel
+      applyColormapToVolume(v);
+      applyHistogramLutFromBins(0);
+    } else {
+      applyColormapToChannel(v, channelIndex);
+      view3D.updateLuts(v);
+    }
+    updateChannelUI(v, channelIndex);
+  }
+
+  if (v.isLoaded()) {
     setVolumeLoading(false);
+    scaleSelectApi?.refreshLabel(v);
   }
-  updateChannelUI(currentVol, channelIndex)
 
+  // the histogram canvas and its window belong to channel 0
   if (channelIndex === 0) {
-    histogramSelection.minBin = hmin;
-    histogramSelection.maxBin = hmax;
+    drawHistogramFromVolume(v, 0);
   }
-  drawHistogramFromVolume(v, channelIndex);
 
-  // Scale-level changes update dimensions asynchronously; refresh crop and slice controls to match new bounds.
-  remapSliceIndicesForRescaledVolume(v);
-  syncCropInputsFromState();
-  updateZSliceUI(v);
-  updateSliceSelectorUI();
-  applyCropRegionFromState();
+  // timesteps keep the dimensions, so stepping through time skips this.
+  const dimsKey = getDimsKey(v);
+  if (dimsKey !== displayedDimsKey) {
+    displayedDimsKey = dimsKey;
+    remapSliceIndicesForRescaledVolume(v);
+    syncCropInputsFromState();
+    updateZSliceUI(v);
+    updateSliceSelectorUI();
+    applyCropRegionFromState();
+  }
 
   if (channelIndex === 0) {
     restoreViewOnFirstData(v);
@@ -750,7 +801,7 @@ function onVolumeCreated(name: string, volume: Volume) {
     view3D.enablePicking(myState.volume, false);
   }
 
-  updateTimeUI();
+  timeController.resetForVolume();
   updateScenesUI();
   updateZSliceUI(myState.volume);
   resetSliceIndicesForVolume(myState.volume);
@@ -762,49 +813,6 @@ function onVolumeCreated(name: string, volume: Volume) {
 
 function setSyncMultichannelLoading(sync: boolean) {
   myState.loader.forEach((loader) => loader.syncMultichannelLoading(sync));
-}
-
-function playTimeSeries(onNewFrameCallback: () => void) {
-  window.clearTimeout(myState.timerId);
-  setSyncMultichannelLoading(true);
-  myState.isPlaying = true;
-
-  const loadNextFrame = () => {
-    myState.lastFrameTime = Date.now();
-    const nextFrame = (myState.currentFrame + 1) % getNumberOfTimesteps();
-
-    // TODO would be real nice if this were an `await`-able promise instead...
-    void view3D.setTime(myState.volume, nextFrame, (vol) => {
-      if (vol.isLoaded()) {
-        myState.currentFrame = nextFrame;
-        onNewFrameCallback();
-
-        if (myState.isPlaying) {
-          const timeLoading = Date.now() - myState.lastFrameTime;
-          myState.timerId = window.setTimeout(loadNextFrame, PLAYBACK_INTERVAL - timeLoading);
-        }
-      }
-    });
-  };
-
-  loadNextFrame();
-}
-
-function getCurrentFrame() {
-  return myState.currentFrame;
-}
-
-function goToFrame(targetFrame: number): boolean {
-  console.log("going to Frame " + targetFrame);
-  const outOfBounds = targetFrame > getNumberOfTimesteps() - 1 || targetFrame < 0;
-  if (outOfBounds) {
-    console.log(`frame ${targetFrame} out of bounds`);
-    return false;
-  }
-
-  void view3D.setTime(myState.volume, targetFrame);
-  myState.currentFrame = targetFrame;
-  return true;
 }
 
 function goToZSlice(slice: number): boolean {
@@ -911,15 +919,19 @@ function captureViewParams(): ViewParams {
     bg: unlessDefault(rgb01ToHex(myState.backgroundColor), rgb01ToHex(DEFAULT_STATE.backgroundColor)),
   };
 
-  // transparency is only written when it differs from the automatic range
+  // the histogram opacity points are only written when they differ from the automatic ramp
   if (volume.getChannel(0)?.loaded) {
     const hist = volume.getHistogram(0);
-    const { minBin, maxBin } = histogramSelection;
-    if (
-      minBin !== hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE) ||
-      maxBin !== hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE)
-    ) {
-      view.transparency = [hist.getValueFromBinIndex(minBin), hist.getValueFromBinIndex(maxBin)];
+    const { points } = histogramSelection;
+    const auto = createLinearHistogramOpacityPoints(
+      hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE),
+      hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE)
+    );
+    const isAuto =
+      points.length === auto.length &&
+      points.every((point, i) => point.bin === auto[i].bin && point.opacity === auto[i].opacity);
+    if (!isAuto) {
+      view.transparency = points.map((point): Range => [hist.getValueFromBinIndex(point.bin), point.opacity]);
     }
   }
   return view;
@@ -974,8 +986,9 @@ function restoreViewOnFirstData(volume: Volume) {
   if (view.transparency) {
     const hist = volume.getHistogram(0);
     const toBin = (value: number) => Math.max(0, Math.min(hist.getNumBins(), hist.findFractionalBinOfValue(value)));
-    histogramSelection.minBin = toBin(view.transparency[0]);
-    histogramSelection.maxBin = toBin(view.transparency[1]);
+    histogramSelection.points = view.transparency
+      .map(([value, opacity]) => ({ bin: toBin(value), opacity }))
+      .sort((a, b) => a.bin - b.bin);
     histogramController?.applyHistogramLutFromBins(0);
   }
 
@@ -999,8 +1012,10 @@ function main() {
     return;
   }
   view3D = new View3d({ parentElement: el });
-  view3D.setLoadStartHandler(() => {
-    setVolumeLoading(true);
+  view3D.setLoadStartHandler((volume) => {
+    if (volume.loadSpecRequired.time === volume.loadSpec.time) {
+      setVolumeLoading(true);
+    }
   });
   view3D.setBackgroundColor(myState.backgroundColor);
   view3D.setScaleBarPosition(20, 24, ViewportCorner.BOTTOM_RIGHT);
@@ -1083,7 +1098,7 @@ function main() {
   const sourceUrlInput = ui.sourceUrlInput;
   const sourceForm = ui.sourceForm;
   const loadSourceBtn = ui.sourceLoadButton;
-  const defaultSource = TEST_DATA.zarrQimEscargot.url as string;
+  const defaultSource = TEST_DATA.defaultOmeZarr.url as string;
 
   const setSourceError = (warning?: string) => setUiNote(warning);
 
@@ -1106,7 +1121,8 @@ function main() {
     const type = await inferVolumeFileFormat(source);
     if (!type) {
       setSourceError(
-        "Invalid URL type. Supported types: .zarr, .ome.zarr, .tif, .tiff, .ome.tif, .ome.tiff, or a URL with Zarr metadata"
+        "Unsupported source. Supported: OME-Zarr (.zarr, .ome.zarr, or a URL with Zarr metadata), " +
+          "TIFF/OME-TIFF (.tif, .tiff, .ome.tif, .ome.tiff), HDF5 (.h5, .hdf5)"
       );
       clearView();
       return;
@@ -1252,14 +1268,9 @@ function main() {
     view3D.setMaxProjectMode(myState.volume, mp);
   };
 
-  bindPlaybackAndRenderControls({
+  bindRenderControls({
     state: myState,
     view3D,
-    getNumberOfTimesteps,
-    playTimeSeries,
-    getCurrentFrame,
-    goToFrame,
-    setSyncMultichannelLoading,
     onSceneChange: (nextScene: number) => {
       if (myState.loader.length > 1 && myState.scene !== nextScene) {
         myState.scene = nextScene;
@@ -1273,8 +1284,7 @@ function main() {
 
   histogramController = createHistogramController({
     canvas: ui.histogramCanvas,
-    minTag: ui.histogramMinTag,
-    maxTag: ui.histogramMaxTag,
+    pointTag: ui.histogramPointTag,
     selection: histogramSelection,
     getVolume: () => myState.volume,
     getView3D: () => view3D,
@@ -1315,6 +1325,7 @@ function main() {
 
   setupCropControls();
   setupSliceSelectorControls();
+  timeController.setupTimeControls();
   setupGui(el);
 
   if (ui.panelLeft && ui.panelLeftHeader && ui.panelLeftCollapse && ui.panelRight && ui.panelRightHeader && ui.panelRightCollapse) {
@@ -1346,7 +1357,7 @@ function main() {
       menu: ui.exportMenu,
       scrim: ui.menuScrim,
       onView3D: () => view3D,
-      onShowNote: setUiNote,
+      onExportCroppedVolume: exportCroppedVolume,
       getViewLink: () => buildViewLink(readUrlParams().data, captureViewParams()),
     });
   }

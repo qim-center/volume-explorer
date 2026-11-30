@@ -3,12 +3,12 @@ interface SetupExportMenuOptions {
   menu: HTMLElement;
   scrim: HTMLElement;
   onView3D: () => { capture: (callback: (dataUrl: string) => void) => void } | null;
-  onShowNote: (text: string) => void;
+  onExportCroppedVolume: () => void;
   getViewLink: () => string;
 }
 
 export function setupExportMenu(options: SetupExportMenuOptions): void {
-  const { button, menu, scrim, onView3D, onShowNote, getViewLink } = options;
+  const { button, menu, scrim, onView3D, onExportCroppedVolume, getViewLink } = options;
 
   const isOpen = (): boolean => !menu.hidden;
 
@@ -47,7 +47,7 @@ export function setupExportMenu(options: SetupExportMenuOptions): void {
     }
 
     if (action === "cropped-volume") {
-      onShowNote("Cropping the volume to a TIFF export is coming soon.");
+      onExportCroppedVolume();
       return;
     }
 

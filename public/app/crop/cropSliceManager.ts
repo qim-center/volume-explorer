@@ -569,6 +569,7 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
 
   return {
     applyCropRegionFromState,
+    getCropAxisBounds,
     getSliceIndices,
     remapSliceIndicesForRescaledVolume,
     resetSliceIndicesForVolume,
