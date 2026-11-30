@@ -71,9 +71,17 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     }
   }
 
+  function getSliceRange(axis: CropAxis): { min: number; max: number } {
+    const voxelCount = getAxisVoxelCount(axis);
+    const { min, max } = getStateAxisCropBounds(axis);
+    const first = Math.max(0, Math.min(voxelCount - 1, Math.floor(min * voxelCount)));
+    const last = Math.max(first, Math.min(voxelCount - 1, Math.ceil(max * voxelCount) - 1));
+    return { min: first, max: last };
+  }
+
   function clampSliceIndex(axis: CropAxis, sliceIndex: number): number {
-    const maxSliceIndex = getAxisMaxSliceIndex(axis);
-    return Math.min(maxSliceIndex, Math.max(0, Math.round(sliceIndex)));
+    const { min, max } = getSliceRange(axis);
+    return Math.min(max, Math.max(min, Math.round(sliceIndex)));
   }
 
   function getSliceCropBounds(axis: CropAxis, sliceIndex: number): { min: number; max: number } {
@@ -123,13 +131,6 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     };
   }
 
-  function getEffectiveAxisLoadBounds(axis: CropAxis): { min: number; max: number } {
-    if (isMultiSliceMode || activeSliceAxis === axis) {
-      return { min: 0, max: 1 };
-    }
-    return getStateAxisCropBounds(axis);
-  }
-
   function setUiSectionDisabled(section: HTMLElement | null, isDisabled: boolean) {
     if (!section) {
       return;
@@ -138,27 +139,8 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     section.setAttribute("aria-disabled", isDisabled ? "true" : "false");
   }
 
-  function setCropAxisControlsDisabled(axis: CropAxis, isDisabled: boolean) {
-    const row = document.getElementById(`crop-row-${axis}`) as HTMLElement | null;
-    setUiSectionDisabled(row, isDisabled);
-
-    for (const id of [`crop-${axis}-left`, `crop-${axis}-right`]) {
-      const input = document.getElementById(id) as HTMLInputElement | null;
-      if (input) {
-        input.disabled = isDisabled;
-      }
-    }
-
-    const slider = row?.querySelector(".slider") as HTMLElement | null;
-    slider?.classList.toggle("is-disabled", isDisabled);
-  }
-
   function updateSliceModeControlStates() {
     const isSliceMode = activeSliceAxis !== null || isMultiSliceMode;
-
-    for (const axis of CROP_AXES) {
-      setCropAxisControlsDisabled(axis, activeSliceAxis === axis);
-    }
 
     const opacityRow = document.getElementById("opacity-row") as HTMLElement | null;
     setUiSectionDisabled(opacityRow, isSliceMode);
@@ -203,14 +185,14 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     const axisLetter = document.getElementById("slice-single-axis") as HTMLElement | null;
     const axisValue = document.getElementById("slice-single-value") as HTMLElement | null;
 
-    const maxIndex = getAxisMaxSliceIndex(axis);
+    const range = getSliceRange(axis);
     const nextValue = clampSliceIndex(axis, sliceIndexByAxis[axis]);
     sliceIndexByAxis[axis] = nextValue;
 
     axisLetter?.replaceChildren(axis.toUpperCase());
     axisValue?.replaceChildren(String(nextValue));
-    slider.min = "0";
-    slider.max = `${maxIndex}`;
+    slider.min = `${range.min}`;
+    slider.max = `${range.max}`;
     slider.value = `${nextValue}`;
   }
 
@@ -222,13 +204,13 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
         continue;
       }
 
-      const maxIndex = getAxisMaxSliceIndex(axis);
+      const range = getSliceRange(axis);
       const nextValue = clampSliceIndex(axis, sliceIndexByAxis[axis]);
       sliceIndexByAxis[axis] = nextValue;
 
       valueEl?.replaceChildren(String(nextValue));
-      sliderEl.min = "0";
-      sliderEl.max = `${maxIndex}`;
+      sliderEl.min = `${range.min}`;
+      sliderEl.max = `${range.max}`;
       sliderEl.value = `${nextValue}`;
     }
   }
@@ -270,6 +252,7 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
 
     setHidden(singleRow, false);
     updateSingleSliceUI(activeSliceAxis);
+    setSliceIndexForAxis(activeSliceAxis, sliceIndexByAxis[activeSliceAxis]);
     updateSliceViewCurrentLabel();
     updateSliceModeControlStates();
   }
@@ -341,13 +324,17 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
   }
 
   function applyCropRegionFromState() {
+    if (activeSliceAxis !== null || isMultiSliceMode) {
+      updateSliceSelectorUI();
+    }
+
     const xDisplayBounds = getEffectiveAxisCropBounds("x");
     const yDisplayBounds = getEffectiveAxisCropBounds("y");
     const zDisplayBounds = getEffectiveAxisCropBounds("z");
 
-    const xLoadBounds = getEffectiveAxisLoadBounds("x");
-    const yLoadBounds = getEffectiveAxisLoadBounds("y");
-    const zLoadBounds = getEffectiveAxisLoadBounds("z");
+    const xLoadBounds = getStateAxisCropBounds("x");
+    const yLoadBounds = getStateAxisCropBounds("y");
+    const zLoadBounds = getStateAxisCropBounds("z");
 
     const displayMatchesLoad =
       xDisplayBounds.min === xLoadBounds.min &&
@@ -582,7 +569,6 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
 
   return {
     applyCropRegionFromState,
-    getEffectiveAxisLoadBounds,
     getSliceIndices,
     remapSliceIndicesForRescaledVolume,
     resetSliceIndicesForVolume,

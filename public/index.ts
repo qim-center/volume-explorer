@@ -680,10 +680,9 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
   const hist = v.getHistogram(channelIndex);
   const hmin = hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE);
   const hmax = hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE);
-  const lut = new Lut().createFromMinMax(
-    scaleHistogramBinToLut(v, channelIndex, hmin),
-    scaleHistogramBinToLut(v, channelIndex, hmax)
-  );
+  const lut = view3D.isHistogramDisabled()
+    ? new Lut().createNoTransparency()
+    : new Lut().createFromMinMax(scaleHistogramBinToLut(v, channelIndex, hmin), scaleHistogramBinToLut(v, channelIndex, hmax));
   v.setLut(channelIndex, lut);
 
   view3D.onVolumeData(currentVol, [channelIndex]);
