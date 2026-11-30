@@ -739,6 +739,9 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
       view3D.updateLuts(v);
     }
     updateChannelUI(v, channelIndex);
+  } else {
+    applyColormapToChannel(v, channelIndex);
+    view3D.updateLuts(v);
   }
 
   if (v.isLoaded()) {
