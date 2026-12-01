@@ -24,6 +24,17 @@ export const qimPathTraceUniforms = () => ({
   lut: { type: "t", value: null as any },
   alphaToExtinctionFactor: { type: "f", value: 1.0 },
 
+  // Lighting
+  lights: {
+    value: [
+      {
+        irradiance: new Vector3(),
+        direction: new Vector3(),
+        pdf: 0.0,
+      },
+    ]
+  },
+
   // Camera
   resolution: { type: "uv2", value: new Uint32Array([1, 1]) },
   invResolution: { type: "v2", value: new Vector2(1.0, 1.0) },

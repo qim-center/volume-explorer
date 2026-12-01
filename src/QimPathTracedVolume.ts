@@ -16,6 +16,8 @@ import {
   RedFormat,
   Vector2,
   NoBlending,
+  Vector4,
+  Matrix3,
 } from "three";
 
 import { renderToBufferVertShader, copyImageFragShader } from "./constants/basicShaders.js";
@@ -234,6 +236,38 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
     const viewMatrix = camera.matrixWorldInverse;
     this.uniforms.invViewProjection.value = new Matrix4().multiplyMatrices(projectionMatrix, viewMatrix).invert();
 
+    const invViewMatrix = viewMatrix.clone().invert();
+    const invCameraRotationMatrix = new Matrix3().setFromMatrix4(invViewMatrix);
+
+    const luminosity = (irradiance: Vector3) => irradiance.dot(new Vector3(0.2126, 0.7152, 0.0722));
+
+    const lights = [
+      {
+        irradiance: new Vector3(18.0, 18.0, 18.0),
+        viewDirection: new Vector3(1.0, -1.0, 1.0).normalize(),
+      },
+      {
+        irradiance: new Vector3(12.0, 12.0, 12.0),
+        viewDirection: new Vector3(-1.0, 0.0, 1.0).normalize(),
+      },
+      {
+        irradiance: new Vector3(8.0, 8.0, 8.0),
+        viewDirection: new Vector3(1.0, 1.0, 1.0).normalize(),
+      }
+    ];
+
+    const totalLuminosity = lights.reduce((l, light) => l + luminosity(light.irradiance), 0.0);
+
+    this.uniforms.lights.value = [];
+
+    for (let i = 0; i < lights.length; i++) {
+      this.uniforms.lights.value.push({
+        irradiance: lights[i].irradiance,
+        direction: lights[i].viewDirection.clone().applyMatrix3(invCameraRotationMatrix),
+        pdf: luminosity(lights[i].irradiance) / totalLuminosity,
+      }); 
+    }
+    
     this.renderToBuffer.render(renderer, pong);
 
     // post processing will be done by ThreeJsPanel 
