@@ -2,6 +2,12 @@ precision highp float;
 precision highp int;
 precision highp sampler3D;
 
+struct DirectionalLight {
+  vec3 direction;
+  vec3 irradiance;
+  float pdf;
+};
+
 // Sampling
 uniform sampler2D previous;
 uniform uint sampleSeed;
@@ -28,6 +34,8 @@ uniform uvec2 resolution;
 uniform vec2 invResolution;
 uniform mat4 invViewProjection;
 
+// Lighting
+uniform DirectionalLight lights[3];
 
 // Math helpers
 const float pi = 3.14159265359;
@@ -165,21 +173,20 @@ void albedoExtinction(float intensity, out vec3 albedo, out float extinction) {
 // Samples a direction towards an emitter from position and also returns emitted radiance from that emitter towards position
 vec3 sampleEmitterDirection(vec3 position, out float pdf, out vec3 radiance, inout uint randState)  {
   float u = rnd(randState);
-  
-  if (u < 0.33) {
-    radiance = vec3(18.0);
-    pdf = 0.33;
-    return normalize(vec3(1.0, -1.0, 1.0));
-  } else if (u < 0.66) {
-    radiance = vec3(12.0);
-    pdf = 0.33;
-    return normalize(vec3(-1.0, 0.0, 1.0));
-  } else {
-    radiance = vec3(8.0);
-    pdf = 0.34;
-    return normalize(vec3(1.0, 1.0, 1.0));
+
+  float cdf = 0.0;
+
+  for (int i = 0; i < 3; i++) {
+    cdf += lights[i].pdf;
+
+    if (u < cdf) {
+      radiance = lights[i].irradiance;
+      pdf = lights[i].pdf;
+      return lights[i].direction;
+    }
   }
 
+  return vec3(0.0);
 }
 
 
