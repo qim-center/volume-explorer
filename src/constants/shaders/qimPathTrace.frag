@@ -18,6 +18,7 @@ uniform sampler3D volume;
 uniform vec3 volumeMin;
 uniform vec3 volumeInvSize;
 uniform float majorant;
+uniform float albedoScale;
 
 // Roi
 uniform vec3 clippedAabbMin;
@@ -47,6 +48,21 @@ float max3(vec3 v) {
 float min3(vec3 v) {
   return min(v.x, min(v.y, v.z));
 }
+
+float sq(float x) {
+  return x * x;
+}
+
+vec3 rotateToNormal(vec3 normal, vec3 w) {
+    float signbit = sign(normal.z + 1.0e-16f);
+    float a = -1.0 / (1.0 + abs(normal.z));
+    float b = normal.x * normal.y * a;
+
+    return vec3(1.0f + normal.x * normal.x * a, b, -signbit * normal.x) * w.x
+        + vec3(signbit * b, signbit * (1.0f + normal.y * normal.y * a), -normal.y) * w.y
+        + normal * w.z;
+}
+
 
 // PRNG xorshift seed generator by NVIDIA
 uint tea(uint v0, uint v1)
@@ -97,7 +113,7 @@ vec3 sampleSphere(inout uint randState) {
 
 // Get a ray that correspond to the given screen space (a.k.a pixel) coordinates.
 // Current implementation uses the inverse view projection matrix to ensure it works across different camera models.
-// This requires two 4x4 matvecs- and two divisions, which could be optimized by assuming a perspective camera.
+// This requires two 4x4 matvecs and two divisions, which could be optimized by assuming a perspective camera.
 void screenSpaceToWorldRay(vec2 screenSpacePosition, out vec3 rayOrigin, out vec3 rayDirection) {
   vec2 clipSpaceXY = 2.0 * (screenSpacePosition * invResolution) - 1.0;
 
@@ -159,14 +175,14 @@ bool inAabb(vec3 position, vec3 aabbMin, vec3 aabbMax) {
 
 vec3 worldToVolume(vec3 worldPosition) {
   return (worldPosition - volumeMin) * volumeInvSize;
-} 
+}
 
 // Map an intensity to an albedo and an extinction coefficient
 void albedoExtinction(float intensity, out vec3 albedo, out float extinction) {
   float u = (intensity - intensityMin) * intensityInvRange;
   vec4 lutValue = texture(lut, vec2(u, 0.5));
 
-  albedo = lutValue.rgb;
+  albedo = albedoScale * lutValue.rgb;
   extinction = alphaToExtinctionFactor * lutValue.a;
 }
 
@@ -188,7 +204,6 @@ vec3 sampleEmitterDirection(vec3 position, out float pdf, out vec3 radiance, ino
 
   return vec3(0.0);
 }
-
 
 // Compute an estimate of the transmittance from rayOrigin all the way out of the volume.
 // Current implementation uses delta tracking, although ratio tracking may be better for some volumes.
@@ -223,17 +238,56 @@ vec3 sampleDirectIncidentRadiance(vec3 position, out float pdf, out vec3 radianc
   return direction;
 }
 
+
 // Evaluates the phase function of the medium, i.e. p(wi, wo)
+// float evaluatePhaseFunction(vec3 wi, vec3 wo) {
+//   float cosTheta = dot(wi, wo);
+//   float denom = 1.0 + sq(anisotropy) + 2.0 * anisotropy * cosTheta;
+//   return 1.0 / (4.0 * pi) * (1.0 - sq(anisotropy)) / (denom * sqrt(denom)); 
+// }
 float evaluatePhaseFunction(vec3 wi, vec3 wo) {
   return 1.0 / (4.0 * pi);
 }
 
+
 // Samples wo from the phase function p(wi, wo)
 // Also computes the value of the phase function
+// vec3 samplePhaseFunction(vec3 wo, out float pdf, out float phase, inout uint randState) {
+//   if (abs(anisotropy) < 1.0e-3) {    
+//     phase = 1.0 / (4.0 * pi);
+//     pdf = phase;
+//     return sampleSphere(randState);
+//   }
+  
+//   float u = rnd(randState);
+//   float twoAnisotropy = 2.0 * anisotropy;
+//   float anisotropySq = sq(anisotropy);
+//   float a = (1.0 - anisotropySq) / (1.0 + anisotropy - twoAnisotropy * u);
+//   float cosTheta = 1.0 / twoAnisotropy * (1.0 + anisotropySq - sq(a));
+//   float sinTheta = sqrt(max(1.0 - cosTheta * cosTheta, 0.0));
+
+//   float phi = 2.0 * pi * rnd(randState);
+
+//   vec3 wiLocal = vec3(
+//     sinTheta * cos(phi),
+//     sinTheta * sin(phi),
+//     cosTheta
+//   );
+
+//   vec3 wi = rotateToNormal(wo, wiLocal);
+
+//   phase = evaluatePhaseFunction(wi, wo);
+//   pdf = phase;
+
+//   return wi;
+
+// }
 vec3 samplePhaseFunction(vec3 wo, out float pdf, out float phase, inout uint randState) {
-  pdf = 1.0 / (4.0 * pi);
+  phase = 1.0 / (4.0 * pi);
+  pdf = phase;
   return sampleSphere(randState);
 }
+
 
 // Computes an estimate of incident radiance Li(rayOrigin, rayDirection) and
 // simultaneously estimates the transmittance from rayOrigin all the way out of the medium in rayDirection 

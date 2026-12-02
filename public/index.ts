@@ -1217,7 +1217,10 @@ function main() {
   timeController.setupTimeControls();
   setupGui(el);
 
-  if (ui.panelLeft && ui.panelLeftHeader && ui.panelLeftCollapse && ui.panelRight && ui.panelRightHeader && ui.panelRightCollapse) {
+  if (ui.panelLeft && ui.panelLeftHeader && ui.panelLeftCollapse
+    && ui.panelRight && ui.panelRightHeader && ui.panelRightCollapse
+    && ui.panelLowerRight && ui.panelLowerRightHeader && ui.panelLowerRightCollapse
+  ) {
     setupPanelCollapse({
       left: {
         panel: ui.panelLeft,
@@ -1237,6 +1240,15 @@ function main() {
         collapseLabel: "Collapse appearance panel",
         expandLabel: "Expand appearance panel",
       },
+      lowerRight: {
+        panel: ui.panelLowerRight,
+        header: ui.panelLowerRightHeader,
+        collapseButton: ui.panelLowerRightCollapse,
+        openChevronPath: "M6 3 l5 5 -5 5",
+        collapsedChevronPath: "M10 3 L5 8 l5 5",
+        collapseLabel: "Collapse path tracing panel",
+        expandLabel: "Expand path tracing panel",
+      }
     });
   }
 

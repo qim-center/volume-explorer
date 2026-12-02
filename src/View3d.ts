@@ -738,6 +738,16 @@ export class View3d {
     this.image?.setDensity(density);
     this.redraw();
   }
+  
+  /**
+   * Set the albedo of the medium (scaling the lut color)
+   * @param {Object} volume,
+   * @param {number} albedo 0..1 UI slider value
+   */
+  updateAlbedo(volume: Volume, albedo: number): void {
+    this.image?.setAlbedo(albedo);
+    this.redraw();
+  }
 
   /**
    * Set the shading method - applies to pathtraced render mode only

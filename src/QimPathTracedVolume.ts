@@ -255,7 +255,6 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
         viewDirection: new Vector3(1.0, 1.0, 1.0).normalize(),
       }
     ];
-
     const totalLuminosity = lights.reduce((l, light) => l + luminosity(light.irradiance), 0.0);
 
     this.uniforms.lights.value = [];
@@ -268,6 +267,8 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
       }); 
     }
     
+    this.uniforms.albedoScale.value = this.settings.albedo;
+
     this.renderToBuffer.render(renderer, pong);
 
     // post processing will be done by ThreeJsPanel 

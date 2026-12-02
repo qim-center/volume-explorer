@@ -16,6 +16,9 @@ export interface AppUiElements {
   panelRight: HTMLElement | null;
   panelRightHeader: HTMLElement | null;
   panelRightCollapse: HTMLButtonElement | null;
+  panelLowerRight: HTMLElement | null;
+  panelLowerRightHeader: HTMLElement | null;
+  panelLowerRightCollapse: HTMLButtonElement | null;
   viewSegmented: HTMLElement | null;
   histogramCanvas: HTMLCanvasElement | null;
   histogramPointTag: HTMLElement | null;
@@ -57,6 +60,9 @@ export function getAppUiElements(doc: Document = document): AppUiElements {
     panelRight: byId("panel-right"),
     panelRightHeader: byId("panel-right-header"),
     panelRightCollapse: byId("panel-right-collapse"),
+    panelLowerRight: byId("panel-lower-right"),
+    panelLowerRightHeader: byId("panel-lower-right-header"),
+    panelLowerRightCollapse: byId("panel-lower-right-collapse"),
     viewSegmented: byId("view-segmented"),
     histogramCanvas: byId("histogram-canvas"),
     histogramPointTag: byId("histogram-point-tag"),

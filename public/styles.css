@@ -91,10 +91,16 @@ button { font-family: inherit; cursor: pointer; }
 .btn-export__chevron { opacity: .7; display: inline-block; transition: transform .2s; }
 .btn-export[aria-expanded="true"] .btn-export__chevron { transform: rotate(180deg); }
 
+/* ---------- side panel columns --------*/
+.panel-column { position: absolute; top: var(--panel-top); display: flex; flex-direction: column; gap: var(--panel-gap); }
+.panel-column--left { left: var(--gap-edge); }
+.panel-column--right { right: var(--gap-edge); }
+
 /* ---------- side panels ---------- */
-.panel { position: absolute; z-index: 1; top: var(--panel-top); overflow: hidden; display: flex; flex-direction: column; }
-.panel--left  { left: var(--gap-edge);  width: var(--panel-left-w); }
-.panel--right { right: var(--gap-edge); width: var(--panel-right-w); }
+.panel { z-index: 1; overflow: hidden; display: flex; flex-direction: column; }
+.panel--left  { width: var(--panel-left-w); }
+.panel--right { width: var(--panel-right-w); }
+.panel--lower-right { width: var(--panel-right-w); }
 
 .panel__header { height: var(--panel-header-h); padding: 0 6px 0 20px; display: flex; align-items: center;
   justify-content: space-between; border-bottom: 1px solid var(--divider); flex: none; }
@@ -158,7 +164,7 @@ button { font-family: inherit; cursor: pointer; }
 /* hide number input spinners to keep the box compact */
 .num[type="number"]::-webkit-outer-spin-button,
 .num[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.num[type="number"] { -moz-appearance: textfield; }
+.num[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 .slider { position: relative; flex: 1; margin: 0 12px; height: 24px; }  /* tall touch area, 4px visual track */
 .slider__track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--track); }

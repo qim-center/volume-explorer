@@ -98,208 +98,234 @@
         </div>
       </header>
 
-      <!-- ======================= LEFT CARD ======================= -->
-      <aside class="card panel panel--left" id="panel-left">
-        <div class="panel__header" id="panel-left-header">
-          <span class="panel__caption">View &amp; crop</span>
-          <button class="ghost" id="panel-left-collapse" type="button" aria-label="Collapse view and crop panel">
-            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 L5 8 l5 5" /></svg>
-          </button>
-        </div>
-        <div class="panel__body" id="panel-left-body">
-          <section class="section section--gap-10">
-            <div class="section__label">View</div>
-            <div class="segmented" id="view-segmented" role="group" aria-label="View selection" data-index="4">
-              <span class="segmented__thumb" aria-hidden="true"></span>
-              <button class="segmented__item" type="button" data-mode="Z" aria-pressed="false">Z</button>
-              <button class="segmented__item" type="button" data-mode="Y" aria-pressed="false">Y</button>
-              <button class="segmented__item" type="button" data-mode="X" aria-pressed="false">X</button>
-              <button class="segmented__item" type="button" data-mode="ORTHO" aria-pressed="false">Ortho</button>
-              <button class="segmented__item" type="button" data-mode="3D" aria-pressed="true">3D</button>
-            </div>
-          </section>
-
-          <section class="section section--gap-12" id="slice-position-section" hidden>
-            <div class="section__head">
-              <div class="section__label">Slice position</div>
-              <span id="slice-position-readout" class="slice-readout" aria-live="polite"></span>
-            </div>
-            <div id="slice-single-row" class="row" hidden>
-              <span class="row__axis" id="slice-single-axis">Z</span>
-              <span class="row__value" id="slice-single-value">0</span>
-              <input
+      <!-- ======================= LEFT COLUMN ======================= -->
+      <div class="panel-column panel-column--left" id="panel-column-left">
+        
+        <!-- ======================= LEFT CARD ======================= -->
+        <aside class="card panel panel--left" id="panel-left">
+          <div class="panel__header" id="panel-left-header">
+            <span class="panel__caption">View &amp; crop</span>
+            <button class="ghost" id="panel-left-collapse" type="button" aria-label="Collapse view and crop panel">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 L5 8 l5 5" /></svg>
+            </button>
+          </div>
+          <div class="panel__body" id="panel-left-body">
+            <section class="section section--gap-10">
+              <div class="section__label">View</div>
+              <div class="segmented" id="view-segmented" role="group" aria-label="View selection" data-index="4">
+                <span class="segmented__thumb" aria-hidden="true"></span>
+                <button class="segmented__item" type="button" data-mode="Z" aria-pressed="false">Z</button>
+                <button class="segmented__item" type="button" data-mode="Y" aria-pressed="false">Y</button>
+                <button class="segmented__item" type="button" data-mode="X" aria-pressed="false">X</button>
+                <button class="segmented__item" type="button" data-mode="ORTHO" aria-pressed="false">Ortho</button>
+                <button class="segmented__item" type="button" data-mode="3D" aria-pressed="true">3D</button>
+              </div>
+            </section>
+            
+            <section class="section section--gap-12" id="slice-position-section" hidden>
+              <div class="section__head">
+                <div class="section__label">Slice position</div>
+                <span id="slice-position-readout" class="slice-readout" aria-live="polite"></span>
+              </div>
+              <div id="slice-single-row" class="row" hidden>
+                <span class="row__axis" id="slice-single-axis">Z</span>
+                <span class="row__value" id="slice-single-value">0</span>
+                <input
                 id="slice-single-slider"
                 class="single-slider"
                 type="range"
-                min="0"
-                max="0"
-                step="1"
-                value="0"
-                aria-label="Slice position" />
-            </div>
-            <div id="slice-ortho-rows" hidden>
-              <div class="row">
-                <span class="row__axis">X</span>
-                <span class="row__value" id="slice-x-value">0</span>
-                <input id="slice-x-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="X slice position" />
+                  min="0"
+                  max="0"
+                  step="1"
+                  value="0"
+                  aria-label="Slice position" />
+                </div>
+              <div id="slice-ortho-rows" hidden>
+                <div class="row">
+                  <span class="row__axis">X</span>
+                  <span class="row__value" id="slice-x-value">0</span>
+                  <input id="slice-x-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="X slice position" />
+                </div>
+                <div class="row">
+                  <span class="row__axis">Y</span>
+                  <span class="row__value" id="slice-y-value">0</span>
+                  <input id="slice-y-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Y slice position" />
+                </div>
+                <div class="row">
+                  <span class="row__axis">Z</span>
+                  <span class="row__value" id="slice-z-value">0</span>
+                  <input id="slice-z-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Z slice position" />
+                </div>
               </div>
-              <div class="row">
-                <span class="row__axis">Y</span>
-                <span class="row__value" id="slice-y-value">0</span>
-                <input id="slice-y-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Y slice position" />
+            </section>
+            <div class="divider" id="slice-divider" hidden></div>
+            
+            <section class="section section--gap-12" id="time-section" hidden>
+              <div class="section__head">
+                <div class="section__label">Time</div>
+                <span id="time-readout" class="slice-readout" aria-live="polite"></span>
               </div>
-              <div class="row">
+              <div class="row time-row">
+                <button class="ghost" id="time-back" type="button" aria-label="Previous timestep">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 L5 8 l5 5" /></svg>
+                </button>
+                <button class="ghost" id="time-play" type="button" aria-label="Play time series" aria-pressed="false">
+                  <svg class="time-play__play" viewBox="0 0 16 16" width="14" height="14"><path d="M5 3 L12 8 L5 13 Z" /></svg>
+                  <svg class="time-play__pause" viewBox="0 0 16 16" width="14" height="14"><path d="M5.5 3 v10 M10.5 3 v10" /></svg>
+                </button>
+                <button class="ghost" id="time-forward" type="button" aria-label="Next timestep">
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3 l5 5 -5 5" /></svg>
+                </button>
+                <input id="time-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Timestep" />
+              </div>
+            </section>
+            <div class="divider" id="time-divider" hidden></div>
+            
+            <section class="section section--gap-12">
+              <div class="section__label">Crop</div>
+              <div class="row" id="crop-row-z">
                 <span class="row__axis">Z</span>
-                <span class="row__value" id="slice-z-value">0</span>
-                <input id="slice-z-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Z slice position" />
+                <input id="crop-z-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop Z start index" />
+                <div class="slider" id="crop-z-slider">
+                  <div class="slider__track"></div>
+                  <div class="slider__fill" id="crop-z-fill"></div>
+                  <div class="slider__thumb" id="crop-z-min" data-handle="min" aria-label="Crop Z minimum"></div>
+                  <div class="slider__thumb" id="crop-z-max" data-handle="max" aria-label="Crop Z maximum"></div>
+                </div>
+                <input id="crop-z-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop Z end index" />
               </div>
-            </div>
-          </section>
-          <div class="divider" id="slice-divider" hidden></div>
-
-          <section class="section section--gap-12" id="time-section" hidden>
-            <div class="section__head">
-              <div class="section__label">Time</div>
-              <span id="time-readout" class="slice-readout" aria-live="polite"></span>
-            </div>
-            <div class="row time-row">
-              <button class="ghost" id="time-back" type="button" aria-label="Previous timestep">
-                <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 L5 8 l5 5" /></svg>
-              </button>
-              <button class="ghost" id="time-play" type="button" aria-label="Play time series" aria-pressed="false">
-                <svg class="time-play__play" viewBox="0 0 16 16" width="14" height="14"><path d="M5 3 L12 8 L5 13 Z" /></svg>
-                <svg class="time-play__pause" viewBox="0 0 16 16" width="14" height="14"><path d="M5.5 3 v10 M10.5 3 v10" /></svg>
-              </button>
-              <button class="ghost" id="time-forward" type="button" aria-label="Next timestep">
-                <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3 l5 5 -5 5" /></svg>
-              </button>
-              <input id="time-slider" class="single-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Timestep" />
-            </div>
-          </section>
-          <div class="divider" id="time-divider" hidden></div>
-
-          <section class="section section--gap-12">
-            <div class="section__label">Crop</div>
-            <div class="row" id="crop-row-z">
-              <span class="row__axis">Z</span>
-              <input id="crop-z-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop Z start index" />
-              <div class="slider" id="crop-z-slider">
-                <div class="slider__track"></div>
-                <div class="slider__fill" id="crop-z-fill"></div>
-                <div class="slider__thumb" id="crop-z-min" data-handle="min" aria-label="Crop Z minimum"></div>
-                <div class="slider__thumb" id="crop-z-max" data-handle="max" aria-label="Crop Z maximum"></div>
+              
+              <div class="row" id="crop-row-y">
+                <span class="row__axis">Y</span>
+                <input id="crop-y-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop Y start index" />
+                <div class="slider" id="crop-y-slider">
+                  <div class="slider__track"></div>
+                  <div class="slider__fill" id="crop-y-fill"></div>
+                  <div class="slider__thumb" id="crop-y-min" data-handle="min" aria-label="Crop Y minimum"></div>
+                  <div class="slider__thumb" id="crop-y-max" data-handle="max" aria-label="Crop Y maximum"></div>
+                </div>
+                <input id="crop-y-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop Y end index" />
               </div>
-              <input id="crop-z-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop Z end index" />
-            </div>
-
-            <div class="row" id="crop-row-y">
-              <span class="row__axis">Y</span>
-              <input id="crop-y-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop Y start index" />
-              <div class="slider" id="crop-y-slider">
-                <div class="slider__track"></div>
-                <div class="slider__fill" id="crop-y-fill"></div>
-                <div class="slider__thumb" id="crop-y-min" data-handle="min" aria-label="Crop Y minimum"></div>
-                <div class="slider__thumb" id="crop-y-max" data-handle="max" aria-label="Crop Y maximum"></div>
+              
+              <div class="row" id="crop-row-x">
+                <span class="row__axis">X</span>
+                <input id="crop-x-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop X start index" />
+                <div class="slider" id="crop-x-slider">
+                  <div class="slider__track"></div>
+                  <div class="slider__fill" id="crop-x-fill"></div>
+                  <div class="slider__thumb" id="crop-x-min" data-handle="min" aria-label="Crop X minimum"></div>
+                  <div class="slider__thumb" id="crop-x-max" data-handle="max" aria-label="Crop X maximum"></div>
+                </div>
+                <input id="crop-x-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop X end index" />
               </div>
-              <input id="crop-y-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop Y end index" />
-            </div>
-
-            <div class="row" id="crop-row-x">
-              <span class="row__axis">X</span>
-              <input id="crop-x-left" class="num" type="number" min="0" step="1" value="0" aria-label="Crop X start index" />
-              <div class="slider" id="crop-x-slider">
-                <div class="slider__track"></div>
-                <div class="slider__fill" id="crop-x-fill"></div>
-                <div class="slider__thumb" id="crop-x-min" data-handle="min" aria-label="Crop X minimum"></div>
-                <div class="slider__thumb" id="crop-x-max" data-handle="max" aria-label="Crop X maximum"></div>
+              
+              <div class="btn-row">
+                <button id="crop-copy-indeces-button" type="button" class="btn-outline">Copy coordinates</button>
+                <button id="crop-reset-button" type="button" class="btn-outline">Reset crop</button>
               </div>
-              <input id="crop-x-right" class="num" type="number" min="0" step="1" value="1" aria-label="Crop X end index" />
-            </div>
-
-            <div class="btn-row">
-              <button id="crop-copy-indeces-button" type="button" class="btn-outline">Copy coordinates</button>
-              <button id="crop-reset-button" type="button" class="btn-outline">Reset crop</button>
-            </div>
-
-            <div class="field">
-              <span>3D handles</span>
-              <button class="toggle" id="cropHandlesToggle" type="button" role="switch" aria-checked="false" aria-label="Toggle draggable 3D crop handles"></button>
-            </div>
-          </section>
-        </div>
-      </aside>
-
-      <!-- ======================= RIGHT CARD ======================= -->
-      <aside class="card panel panel--right" id="panel-right">
-        <div class="panel__header" id="panel-right-header">
-          <span class="panel__caption">Appearance</span>
-          <button class="ghost" id="panel-right-collapse" type="button" aria-label="Collapse appearance panel">
-            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3 l5 5 -5 5" /></svg>
-          </button>
-        </div>
-        <div class="panel__body" id="panel-right-body">
-          <section class="section section--gap-14">
-            <div class="section__head">
-              <div class="section__label">Colormap</div>
-              <div class="colormap-head">
-                <button id="colormap-chip" class="colormap-chip" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose colormap"></button>
-                <button id="colormap-invert-toggle" type="button" class="btn-small" aria-pressed="false">Invert</button>
-                <div id="colormap-picker" class="colormap-picker" role="listbox" aria-label="Colormap picker" hidden></div>
+              
+              <div class="field">
+                <span>3D handles</span>
+                <button class="toggle" id="cropHandlesToggle" type="button" role="switch" aria-checked="false" aria-label="Toggle draggable 3D crop handles"></button>
               </div>
-            </div>
-
-            <div class="histogram" id="histogram-wrap">
-              <canvas id="histogram-canvas"></canvas>
-              <span class="histogram__tag" id="histogram-point-tag" hidden></span>
-            </div>
-
-            <div class="range-block">
-              <div class="range" id="colormap-range">
-                <div class="range__track"></div>
-                <div class="range__fill" id="colormap-range-fill"></div>
-                <div class="range__thumb" id="colormap-range-min" data-handle="min" aria-label="Colormap range minimum"></div>
-                <div class="range__thumb" id="colormap-range-max" data-handle="max" aria-label="Colormap range maximum"></div>
+            </section>
+          </div>
+        </aside>
+      </div>
+      
+      <!-- ======================= RIGHT COLUMN ======================= -->
+      <div class="panel-column panel-column--right" id="panel-column-right">
+        
+        <!-- ======================= RIGHT CARD ======================= -->
+        <aside class="card panel panel--right" id="panel-right">
+          <div class="panel__header" id="panel-right-header">
+            <span class="panel__caption">Appearance</span>
+            <button class="ghost" id="panel-right-collapse" type="button" aria-label="Collapse appearance panel">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3 l5 5 -5 5" /></svg>
+            </button>
+          </div>
+          <div class="panel__body" id="panel-right-body">
+            <section class="section section--gap-14">
+              <div class="section__head">
+                <div class="section__label">Colormap</div>
+                <div class="colormap-head">
+                  <button id="colormap-chip" class="colormap-chip" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose colormap"></button>
+                  <button id="colormap-invert-toggle" type="button" class="btn-small" aria-pressed="false">Invert</button>
+                  <div id="colormap-picker" class="colormap-picker" role="listbox" aria-label="Colormap picker" hidden></div>
+                </div>
               </div>
-              <div class="range__meta">
-                <span class="range__title">
-                  Colormap range
-                  <label class="range__lock" title="Lock the colormap range to the transparency range">
-                    <input id="colormap-range-map-toggle" type="checkbox" />
-                    Lock
-                  </label>
-                </span>
-                <span class="mono" id="colormap-range-values">0 – 255</span>
+  
+              <div class="histogram" id="histogram-wrap">
+                <canvas id="histogram-canvas"></canvas>
+                <span class="histogram__tag" id="histogram-point-tag" hidden></span>
               </div>
-            </div>
-
-            <div class="row opacity-row" id="opacity-row">
-              <span class="opacity-label">Opacity</span>
-              <input id="global-opacity-slider" class="single-slider" type="range" min="0" max="100" step="1" value="25" aria-label="Global opacity percentage" />
-              <input id="global-opacity-input" class="num opacity-value" type="number" min="0" max="100" step="1" value="25" aria-label="Global opacity percentage" />
-              <span class="opacity-unit">%</span>
-            </div>
-          </section>
-
-          <div class="divider"></div>
-
-          <section class="section section--gap-12">
-            <div class="section__label">Display</div>
-            <div class="field">
-              <span>Grid</span>
-              <button class="toggle" id="showBoundingBox" type="button" role="switch" aria-checked="false" aria-label="Toggle bounding box"></button>
-            </div>
-            <div class="field">
-              <span>Background</span>
-              <button class="swatch" id="backgroundColor" type="button" aria-label="Background color"></button>
-              <input type="color" id="backgroundColor-input" class="color-input-anchor" value="#e6e6e6" tabindex="-1" aria-hidden="true" />
-            </div>
+  
+              <div class="range-block">
+                <div class="range" id="colormap-range">
+                  <div class="range__track"></div>
+                  <div class="range__fill" id="colormap-range-fill"></div>
+                  <div class="range__thumb" id="colormap-range-min" data-handle="min" aria-label="Colormap range minimum"></div>
+                  <div class="range__thumb" id="colormap-range-max" data-handle="max" aria-label="Colormap range maximum"></div>
+                </div>
+                <div class="range__meta">
+                  <span class="range__title">
+                    Colormap range
+                    <label class="range__lock" title="Lock the colormap range to the transparency range">
+                      <input id="colormap-range-map-toggle" type="checkbox" />
+                      Lock
+                    </label>
+                  </span>
+                  <span class="mono" id="colormap-range-values">0 – 255</span>
+                </div>
+              </div>
+  
+              <div class="row opacity-row" id="opacity-row">
+                <span class="opacity-label">Opacity</span>
+                <input id="global-opacity-slider" class="single-slider" type="range" min="0" max="100" step="1" value="25" aria-label="Global opacity percentage" />
+                <input id="global-opacity-input" class="num opacity-value" type="number" min="0" max="100" step="1" value="25" aria-label="Global opacity percentage" />
+                <span class="opacity-unit">%</span>
+              </div>
+            </section>
+  
+            <div class="divider"></div>
+  
+            <section class="section section--gap-12">
+              <div class="section__label">Display</div>
+              <div class="field">
+                <span>Grid</span>
+                <button class="toggle" id="showBoundingBox" type="button" role="switch" aria-checked="false" aria-label="Toggle bounding box"></button>
+              </div>
+              <div class="field">
+                <span>Background</span>
+                <button class="swatch" id="backgroundColor" type="button" aria-label="Background color"></button>
+                <input type="color" id="backgroundColor-input" class="color-input-anchor" value="#e6e6e6" tabindex="-1" aria-hidden="true" />
+              </div>
+            </section>
+          </div>
+        </aside>
+  
+        <!-- ======================= LOWER RIGHT CARD ======================= -->
+        <aside class="card panel panel--lower-right" id="panel-lower-right">
+          <div class="panel__header" id="panel-lower-right-header">
+            <span class="panel__caption">Path tracing</span>
+            <button class="ghost" id="panel-lower-right-collapse" type="button" aria-label="Collapse path tracing panel">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M6 3 l5 5 -5 5" /></svg>
+            </button>
+          </div>
+          <div class="panel__body" id="panel-right-body">
             <div class="field">
               <span>Path trace</span>
               <button class="toggle" id="usePathTracing" type="button" role="switch" aria-checked="false" aria-label="Path trace"></button>
             </div>
-          </section>
-        </div>
-      </aside>
+            <div class="row albedo-row" id="albedo-row">
+                <span class="albedo-label">Albedo</span>
+                <input id="global-albedo-slider" class="single-slider" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Global albedo" />
+                <input id="global-albedo-input" class="num opacity-value" type="number" min="0" max="1" step="0.05" value="0.6" aria-label="Global albedo" />
+            </div>
+          </div>
+        </aside>
+      </div>
+
 
       <!-- ======================= EXPORT MENU (rendered while open) ======================= -->
       <div class="menu-scrim" id="menu-scrim" hidden></div>
