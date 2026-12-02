@@ -276,13 +276,17 @@ button { font-family: inherit; cursor: pointer; }
   background: color-mix(in srgb, var(--accent) 14%, #fff); }
 .info-note__title { font-weight: 600; color: var(--accent); }
 .info-note__body { padding-bottom: 2px; }
-.info-note p { margin: 0; white-space: pre-line; }
+.info-note p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .info-note code { display: inline-block; margin-top: 6px; padding: 6px 10px; width: calc(100% - 20px);
   box-sizing: border-box; border-radius: var(--r-control); background: var(--surface-muted);
   border: 1px solid var(--border); font: 12px var(--mono); color: var(--ink); white-space: nowrap; }
 .info-note__close { width: 24px; height: 24px; padding: 0; flex: none;
   border: 0; border-radius: var(--r-control); background: none; color: var(--accent);
   display: flex; align-items: center; justify-content: center; }
+.info-note__action { margin-top: 12px; width: 100%; }
+.info-note .info-note__code { white-space: normal; word-break: break-all; max-height: 8.5em; overflow-y: auto; }
+.info-note__code[hidden] { display: none; }
+.info-note__action[hidden] { display: none; }
 .info-note__close:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 
 /* error message = small centered modal, slides up from below */

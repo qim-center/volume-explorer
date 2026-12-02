@@ -78,6 +78,8 @@ const scale: Codec<ScaleParam> = {
 const DATA = {
   src: text,
   scale,
+  local: text,
+  shape: list(integer(1), (n) => n === 3),
 };
 
 const VIEW = {

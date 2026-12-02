@@ -59,6 +59,7 @@ Data is loaded over HTTP(S), so the server must allow CORS requests from the exp
 | --- | --- |
 |`src` | Dataset source URL |
 | `scale` | Ome-ZARR Multiscale level |
+| `local`, `shape` | Name and full-resolution `x,y,z` shape of local data. Local data can't be loaded from a link, so the app asks the user to open it and applies the view if both match |
 | `view` | `3d`, `x`, `y`, `z` or `ortho` |
 | `slice` | Slice index, or `x,y,z` in the `ortho` view |
 | `crop` | `x0:x1,y0:y1,z0:z1` |

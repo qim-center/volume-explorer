@@ -121,8 +121,53 @@ function setUiNote(warning?: string) {
   showNote("error-note", "error-note-message", warning ?? null);
 }
 
-function setUiInfo(message?: string) {
+function setUiInfo(message?: string, options: { code?: string; action?: { label: string; onClick: () => void } } = {}) {
+  const { code, action } = options;
   showNote("info-note", "info-note-message", message ?? null);
+  const codeBox = document.getElementById("info-note-code");
+  if (codeBox) {
+    codeBox.hidden = !code;
+    codeBox.textContent = code ?? "";
+  }
+  const button = document.getElementById("info-note-action");
+  if (button) {
+    button.hidden = !action;
+    button.textContent = action?.label ?? "";
+    button.onclick = action
+      ? () => {
+          setUiInfo();
+          action.onClick();
+        }
+      : null;
+  }
+}
+
+const describeLocal = (name: string, shape?: number[]): string =>
+  shape ? `${name} (${shape.join(" × ")} voxels)` : name;
+
+// every view parameter needs a label here, so the window summary of what is being copied lists everything 
+const VIEW_LABELS: { [K in keyof Required<ViewParams>]: (value: NonNullable<ViewParams[K]>) => string } = {
+  view: (mode) => `${mode === "ORTHO" ? "Ortho" : mode} view`,
+  slice: (slice) => `Slice ${slice.join(", ")}`,
+  crop: (crop) => `Crop ${crop.map(([lo, hi], i) => `${"xyz"[i]} ${lo}–${hi}`).join(", ")}`,
+  cam: () => "Camera position",
+  colormap: (name) => `Colormap ${name}`,
+  invert: (invert) => (invert ? "Colormap inverted" : "Colormap not inverted"),
+  cmrange: ([lo, hi]) => `Colormap range ${lo}–${hi}`,
+  cmlock: (lock) => (lock ? "Colormap range locked" : "Colormap range unlocked"),
+  transparency: (points) => `Transparency curve (${points.length} points)`,
+  opacity: (opacity) => `Opacity ${opacity}%`,
+  grid: (grid) => (grid ? "Grid shown" : "Grid hidden"),
+  bg: (color) => `Background ${color}`,
+  time: (time) => `Time step ${time}`,
+};
+
+const toBullets = (items: string[]): string => items.map((item) => `• ${item}`).join("\n");
+
+function describeView(view: ViewParams): string[] {
+  return (Object.keys(VIEW_LABELS) as (keyof ViewParams)[])
+    .filter((key) => view[key] !== undefined)
+    .map((key) => (VIEW_LABELS[key] as (value: unknown) => string)(view[key]));
 }
 
 const myState = createInitialState();
@@ -142,6 +187,7 @@ const cropSliceManager = createCropSliceManager({
     syncCropHandlesFromState();
     updateOmeZarrScaleSelect(myState.volume);
   },
+  onInfo: (message, code) => setUiInfo(message, { code }),
 });
 const timeController = createTimeController({
   state: myState,
@@ -959,7 +1005,26 @@ function applyStateFromView(view: ViewParams) {
   if (view.bg) myState.backgroundColor = hexToRgb01(view.bg, myState.backgroundColor);
 }
 
+const getShape = (volume: Volume): number[] => {
+  const { x, y, z } = volume.imageInfo.originalSize;
+  return [x, y, z];
+};
+
+// set while local data is opened for a link, the linked view is only applied when the shape matches
+let expectedLocal: { local: string; shape: number[] } | null = null;
+
 function restoreViewOnVolumeCreated(volume: Volume) {
+  const expected = expectedLocal;
+  expectedLocal = null;
+  const shape = getShape(volume);
+  if (expected && pendingView && expected.shape.some((size, i) => size !== shape[i])) {
+    pendingView = null;
+    setUiInfo(
+      `${describeLocal(myState.currentImageName, shape)} does not match the data this link was made with:\n` +
+        `${describeLocal(expected.local, expected.shape)}\n\nThe linked view was not applied.`
+    );
+  }
+
   const crop = pendingView?.crop;
   if (!crop) {
     return;
@@ -1156,7 +1221,12 @@ function main() {
       setSourceError();
       setVolumeLoading(true);
       await loadTestData("url", { type, url: source }, scale);
-      updateAddressBar({ src: source, scale: myState.volume.loadSpecRequired.useExplicitLevel ? scale : undefined });
+      updateAddressBar({
+        src: source,
+        scale: myState.volume.loadSpecRequired.useExplicitLevel ? scale : undefined,
+        local: undefined,
+        shape: undefined,
+      });
     } catch (error) {
       console.error(error);
       setSourceError(getSourceLoadErrorMessage(error));
@@ -1172,13 +1242,29 @@ function main() {
       return;
     }
 
-    // clear src param in URL and input box for local files
-    bindSource("");
+    const linked = readUrlParams().data;
+    const skippedView = pendingView && linked.local && file.name !== linked.local ? linked.local : null;
+    if (!linked.local || skippedView) {
+      pendingView = null;
+    }
+    expectedLocal = pendingView && linked.local && linked.shape ? { local: linked.local, shape: linked.shape } : null;
+
+    if (sourceUrlInput) {
+      sourceUrlInput.value = "";
+    }
     try {
       setScaleError();
       setSourceError();
+      setUiInfo();
       setVolumeLoading(true);
       await loadTestData(file.name, { type, url: "", file });
+      updateAddressBar({ src: undefined, scale: undefined, local: file.name, shape: getShape(myState.volume) });
+      if (skippedView) {
+        setUiInfo(
+          `${file.name} is not the file this link was made with:\n${describeLocal(skippedView, linked.shape)}` +
+            "\n\nThe linked view was not applied."
+        );
+      }
     } catch (error) {
       console.error(error);
       setSourceError(`Could not load "${file.name}"`);
@@ -1218,6 +1304,7 @@ function main() {
     if (!source) return;
     const current = readUrlParams().data;
     pendingView = null;
+    setUiInfo();
     await loadSource(source, source === current.src ? current.scale : undefined);
   };
 
@@ -1414,12 +1501,54 @@ function main() {
       scrim: ui.menuScrim,
       onView3D: () => view3D,
       onExportCroppedVolume: exportCroppedVolume,
-      getViewLink: () => buildViewLink(readUrlParams().data, captureViewParams()),
+      onCopyViewLink: async () => {
+        const data = readUrlParams().data;
+        const view = pendingView ?? captureViewParams();
+        const link = buildViewLink(data, view);
+        let copied = true;
+        try {
+          await navigator.clipboard.writeText(link);
+        } catch {
+          copied = false;
+        }
+        const contents = [
+          data.local ? `Local data ${describeLocal(data.local, data.shape)}` : data.src && `Dataset ${data.src}`,
+          data.scale !== undefined && `Scale level ${data.scale}`,
+          ...describeView(view),
+        ].filter((item): item is string => !!item);
+        const message = [
+          copied ? "The view link was copied to the clipboard." : "The view link could not be copied; copy it below.",
+          `It contains:\n${toBullets(contents)}`,
+          data.local &&
+            "Local data can't be included in a link. Whoever opens the link is asked to open the same data.",
+        ];
+        setUiInfo(message.filter(Boolean).join("\n\n"), { code: link });
+      },
     });
   }
 
-  if (urlParams.invalid.length) {
-    setUiInfo(`Some settings were ignored because their values are invalid: ${urlParams.invalid.join(", ")}.`);
+  const invalidNote = urlParams.invalid.length
+    ? `Some settings were ignored because their values are invalid: ${urlParams.invalid.join(", ")}.`
+    : undefined;
+
+  const linkedLocal = urlParams.data.src ? undefined : urlParams.data.local;
+  if (linkedLocal) {
+    const restores = pendingView ? describeView(pendingView) : [];
+    setUiInfo(
+      [
+        `This link was made with local data:\n${describeLocal(linkedLocal, urlParams.data.shape)}`,
+        restores.length ? `Open it to continue with this view:\n${toBullets(restores)}` : "Open it to continue.",
+        invalidNote,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      { action: { label: `Open ${linkedLocal}…`, onClick: () => sourceFileInput?.click() } }
+    );
+    return;
+  }
+
+  if (invalidNote) {
+    setUiInfo(invalidNote);
   }
 
   void loadSource(urlParams.data.src ?? defaultSource, urlParams.data.scale);

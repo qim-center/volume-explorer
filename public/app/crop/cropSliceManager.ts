@@ -8,10 +8,11 @@ interface CropSliceManagerOptions {
   getView3D: () => View3d;
   goToZSlice: (slice: number) => boolean;
   onCropRegionApplied?: () => void;
+  onInfo?: (message: string, code: string) => void;
 }
 
 export function createCropSliceManager(options: CropSliceManagerOptions) {
-  const { state, getView3D, goToZSlice, onCropRegionApplied } = options;
+  const { state, getView3D, goToZSlice, onCropRegionApplied, onInfo } = options;
 
   let activeSliceAxis: CropAxis | null = null;
   let isMultiSliceMode = false;
@@ -512,13 +513,10 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
       const indexing = `[${z.left}:${z.right}, ${y.left}:${y.right}, ${x.left}:${x.right}]`;
       navigator.clipboard.writeText(indexing);
 
-      const note = document.getElementById("info-note");
-      const message = document.getElementById("info-note-message");
-      if (note && message) {
-        // indexing contains only digits, colons, brackets and spaces, so it is safe to embed directly
-        message.innerHTML = `Coordinates for the cropped region were copied to the clipboard. The values are the following:\n<code>${indexing}</code>`;
-        note.hidden = false;
-      }
+      onInfo?.(
+        "Coordinates for the cropped region were copied to the clipboard. The values are the following:",
+        indexing
+      );
     });
 
     resetCropBtn?.addEventListener("click", () => {
