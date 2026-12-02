@@ -862,6 +862,7 @@ function onVolumeCreated(name: string, volume: Volume) {
   updateScenesUI();
   updateZSliceUI(myState.volume);
   resetSliceIndicesForVolume(myState.volume);
+  cropSliceManager.resetCrop();
   restoreViewOnVolumeCreated(myState.volume);
   syncCropInputsFromState();
   applyCropRegionFromState();

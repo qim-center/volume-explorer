@@ -412,6 +412,15 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     rightInput.value = `${right}`;
   }
 
+  function resetCrop() {
+    state.cropXmin = 0;
+    state.cropXmax = 1;
+    state.cropYmin = 0;
+    state.cropYmax = 1;
+    state.cropZmin = 0;
+    state.cropZmax = 1;
+  }
+
   function setCropAxisBounds(axis: CropAxis, left: number, right: number) {
     const axisSize = getCropAxisSize(axis);
     const minKey = cropAxisStateKeys[axis].min;
@@ -520,13 +529,7 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     });
 
     resetCropBtn?.addEventListener("click", () => {
-      state.cropXmin = 0;
-      state.cropXmax = 1;
-      state.cropYmin = 0;
-      state.cropYmax = 1;
-      state.cropZmin = 0;
-      state.cropZmax = 1;
-
+      resetCrop();
       syncCropInputsFromState();
       applyCropRegionFromState();
     });
@@ -570,6 +573,7 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     getCropAxisBounds,
     getSliceIndices,
     remapSliceIndicesForRescaledVolume,
+    resetCrop,
     resetSliceIndicesForVolume,
     setActiveSliceMode,
     setSliceIndices,
