@@ -13,6 +13,7 @@ interface PanelSide {
 interface SetupPanelCollapseOptions {
   left: PanelSide | null;
   right: PanelSide | null;
+  lowerRight: PanelSide | null;
 }
 
 const ANIM_MS = 220;
@@ -130,6 +131,9 @@ export function setupPanelCollapse(options: SetupPanelCollapseOptions): void {
   if (options.right) {
     setupOne(options.right);
   }
+  if (options.lowerRight) {
+    setupOne(options.lowerRight);
+  }
 
   // below ~900 px wide: both cards start collapsed (spec §13)
   if (window.innerWidth < 900) {
@@ -138,6 +142,9 @@ export function setupPanelCollapse(options: SetupPanelCollapseOptions): void {
     }
     if (options.right) {
       options.right.panel.classList.add("is-collapsed");
+    }
+    if (options.lowerRight) {
+      options.lowerRight.panel.classList.add("is-collapsed");
     }
   }
 }

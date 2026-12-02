@@ -86,6 +86,50 @@ export function bindPrimaryViewControls(options: BindPrimaryViewControlsOptions)
     });
   }
 
+  const globalAlbedoSlider = document.getElementById("global-albedo-slider") as HTMLInputElement | null;
+  const globalAlbedoInput = document.getElementById("global-albedo-input") as HTMLInputElement | null;
+
+  if (globalAlbedoSlider) {
+    const clamp = (value: number) => Math.max(0.0, Math.min(1.0, value));
+    const applyAlbedo = (albedo: number) => {
+      const clampedAlbedo = clamp(albedo);
+
+      state.albedo = clampedAlbedo;
+      globalAlbedoSlider.value = `${clampedAlbedo}`;
+      globalAlbedoSlider.style.setProperty("--value", `${clampedAlbedo}`);
+      if (globalAlbedoInput) {
+        globalAlbedoInput.value = `${clampedAlbedo}`;
+      }
+      view3D.updateAlbedo(state.volume, clampedAlbedo);
+    }
+    applyAlbedo(state.albedo);
+
+    const onGlobalAlbedoInput = () => {
+      applyAlbedo(globalAlbedoSlider.valueAsNumber);
+    };
+    
+    globalAlbedoSlider.addEventListener("input", onGlobalAlbedoInput);
+    globalAlbedoSlider.addEventListener("change", onGlobalAlbedoInput);
+    
+    if (globalAlbedoInput) {
+      const onAlbedoValueCommit = () => {
+        const nextValue = Number.isFinite(globalAlbedoInput.valueAsNumber)
+          ? globalAlbedoInput.valueAsNumber
+          : state.albedo;
+        applyAlbedo(nextValue);
+      }
+
+      globalAlbedoInput.addEventListener("change", onAlbedoValueCommit);
+      globalAlbedoInput.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.key === "Enter") {
+          onAlbedoValueCommit();
+        }
+      });
+    }
+
+  }
+
+
   const globalOpacitySlider = document.getElementById("global-opacity-slider") as HTMLInputElement | null;
   const globalOpacityInput = document.getElementById("global-opacity-input") as HTMLInputElement | null;
   if (globalOpacitySlider) {

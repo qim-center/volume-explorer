@@ -23,6 +23,7 @@ export const qimPathTraceUniforms = () => ({
   intensityInvRange: { type: "f", value: 1.0 },
   lut: { type: "t", value: null as any },
   alphaToExtinctionFactor: { type: "f", value: 1.0 },
+  albedoScale: { type: "f", value: 0.5 },
 
   // Lighting
   lights: {
