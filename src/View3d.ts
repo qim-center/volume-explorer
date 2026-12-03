@@ -740,12 +740,12 @@ export class View3d {
   }
   
   /**
-   * Set the albedo of the medium (scaling the lut color)
+   * Set the albedo saturation of the medium - applies to QIM pathtraced render mode only
    * @param {Object} volume,
-   * @param {number} albedo 0..1 UI slider value
+   * @param {number} albedoSaturation 0..1 UI slider value
    */
-  updateAlbedo(volume: Volume, albedo: number): void {
-    this.image?.setAlbedo(albedo);
+  updateAlbedoSaturation(volume: Volume, albedoSaturation: number): void {
+    this.image?.setAlbedoSaturation(albedoSaturation);
     this.redraw();
   }
 

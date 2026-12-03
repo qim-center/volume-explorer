@@ -719,8 +719,8 @@ export default class VolumeDrawable {
     this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
   }
 
-  setAlbedo(albedo: number): void {
-    this.settings.albedo = albedo;
+  setAlbedoSaturation(albedo: number): void {
+    this.settings.albedoSaturation = albedo;
     this.volumeRendering.updateSettings(this.settings, SettingsFlags.MATERIAL);
     this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
   }
