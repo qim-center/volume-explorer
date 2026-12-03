@@ -124,10 +124,14 @@ function setUiNote(warning?: string) {
 function setUiInfo(message?: string, options: { code?: string; action?: { label: string; onClick: () => void } } = {}) {
   const { code, action } = options;
   showNote("info-note", "info-note-message", message ?? null);
-  const codeBox = document.getElementById("info-note-code");
-  if (codeBox) {
-    codeBox.hidden = !code;
-    codeBox.textContent = code ?? "";
+  const codeValue = document.getElementById("info-note-code");
+  const copyButton = document.getElementById("info-note-copy");
+  if (codeValue && copyButton) {
+    copyButton.hidden = !code;
+    codeValue.textContent = code ?? "";
+    if (code) {
+      resetCopyButton(copyButton);
+    }
   }
   const button = document.getElementById("info-note-action");
   if (button) {
@@ -140,6 +144,81 @@ function setUiInfo(message?: string, options: { code?: string; action?: { label:
         }
       : null;
   }
+}
+
+// Clipboard helper: the Clipboard API, with an execCommand fallback for
+// non-secure (http) contexts — the same mechanism as the qim platform.
+function copyText(text: string): Promise<void> {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-1000px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    if (ok) {
+      resolve();
+    } else {
+      reject(new Error("copy failed"));
+    }
+  });
+}
+
+const COPY_FEEDBACK_MS = 1600;
+let copyButtonTimer: ReturnType<typeof setTimeout> | undefined;
+
+// Clear the copy button's feedback state back to the idle "copy" icon.
+function resetCopyButton(button: HTMLElement) {
+  if (copyButtonTimer) {
+    clearTimeout(copyButtonTimer);
+    copyButtonTimer = undefined;
+  }
+  button.classList.remove("is-copied", "is-error");
+  button.removeAttribute("title");
+  button.setAttribute("aria-label", "Copy value");
+}
+
+// The single "copy value" button in the info modal: copies its value and swaps
+// the icon to a check (or a red cross, with a hint, on failure) for feedback.
+// The state classes drive the CSS in styles.css (.copy-btn).
+function setupCopyButton() {
+  const button = document.getElementById("info-note-copy");
+  const valueEl = document.getElementById("info-note-code");
+  if (!button || !valueEl) {
+    return;
+  }
+  button.addEventListener("click", () => {
+    const value = valueEl.textContent ?? "";
+    if (copyButtonTimer) {
+      clearTimeout(copyButtonTimer);
+      copyButtonTimer = undefined;
+    }
+    button.classList.remove("is-copied", "is-error");
+    button.removeAttribute("title");
+    button.setAttribute("aria-label", "Copy value");
+    copyText(value)
+      .then(() => {
+        button.classList.add("is-copied");
+        button.setAttribute("aria-label", "Copied to clipboard");
+      })
+      .catch(() => {
+        button.classList.add("is-error");
+        button.title = "Copy failed. Select the value and copy it manually.";
+        button.setAttribute("aria-label", "Copy failed");
+      })
+      .finally(() => {
+        copyButtonTimer = setTimeout(() => {
+          resetCopyButton(button);
+          copyButtonTimer = undefined;
+        }, COPY_FEEDBACK_MS);
+      });
+  });
 }
 
 const describeLocal = (name: string, shape?: number[]): string =>
@@ -1397,6 +1476,7 @@ function main() {
   // error/info modals: dismiss via their X button or Escape
   document.getElementById("error-note-close")?.addEventListener("click", () => setUiNote());
   document.getElementById("info-note-close")?.addEventListener("click", () => setUiInfo());
+  setupCopyButton();
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       setUiNote();
@@ -1502,28 +1582,19 @@ function main() {
       scrim: ui.menuScrim,
       onView3D: () => view3D,
       onExportCroppedVolume: exportCroppedVolume,
-      onCopyViewLink: async () => {
+      onCopyViewLink: () => {
         const data = readUrlParams().data;
         const view = pendingView ?? captureViewParams();
         const link = buildViewLink(data, view);
-        let copied = true;
-        try {
-          await navigator.clipboard.writeText(link);
-        } catch {
-          copied = false;
-        }
-        const contents = [
-          data.local ? `Local data ${describeLocal(data.local, data.shape)}` : data.src && `Dataset ${data.src}`,
-          data.scale !== undefined && `Scale level ${data.scale}`,
-          ...describeView(view),
-        ].filter((item): item is string => !!item);
-        const message = [
-          copied ? "The view link was copied to the clipboard." : "The view link could not be copied; copy it below.",
-          `It contains:\n${toBullets(contents)}`,
-          data.local &&
-            "Local data can't be included in a link. Whoever opens the link is asked to open the same data.",
-        ];
-        setUiInfo(message.filter(Boolean).join("\n\n"), { code: link });
+        // Copy immediately (the menu action is named for it); the copy button in
+        // the info modal is the visible fallback with its own feedback.
+        void copyText(link).catch(() => {
+          /* copy failed: the copy button in the modal lets the user retry */
+        });
+        setUiInfo(
+          "The URL was copied to the clipboard. It contains information about the dataset and appearance settings, so the same view can be shared.",
+          { code: link }
+        );
       },
     });
   }
