@@ -72,64 +72,6 @@ export function bindPrimaryViewControls(options: BindPrimaryViewControlsOptions)
     });
   }
 
-  const usePathTracingToggle = document.getElementById("usePathTracing") as HTMLButtonElement | null;
-  if (usePathTracingToggle) {
-    const syncToggle = (): void => {
-      usePathTracingToggle.setAttribute("aria-checked", String(state.isPT));
-    };
-    syncToggle();
-
-    usePathTracingToggle.addEventListener("click", () => {
-      state.isPT = !state.isPT;
-      syncToggle();
-      view3D.setVolumeRenderMode(state.isPT ? RenderMode.PATHTRACE : RenderMode.RAYMARCH);
-    });
-  }
-
-  const globalAlbedoSlider = document.getElementById("global-albedo-slider") as HTMLInputElement | null;
-  const globalAlbedoInput = document.getElementById("global-albedo-input") as HTMLInputElement | null;
-
-  if (globalAlbedoSlider) {
-    const clamp = (value: number) => Math.max(0.0, Math.min(1.0, value));
-    const applyAlbedo = (albedo: number) => {
-      const clampedAlbedo = clamp(albedo);
-
-      state.albedo = clampedAlbedo;
-      globalAlbedoSlider.value = `${clampedAlbedo}`;
-      globalAlbedoSlider.style.setProperty("--value", `${clampedAlbedo}`);
-      if (globalAlbedoInput) {
-        globalAlbedoInput.value = `${clampedAlbedo}`;
-      }
-      view3D.updateAlbedo(state.volume, clampedAlbedo);
-    }
-    applyAlbedo(state.albedo);
-
-    const onGlobalAlbedoInput = () => {
-      applyAlbedo(globalAlbedoSlider.valueAsNumber);
-    };
-    
-    globalAlbedoSlider.addEventListener("input", onGlobalAlbedoInput);
-    globalAlbedoSlider.addEventListener("change", onGlobalAlbedoInput);
-    
-    if (globalAlbedoInput) {
-      const onAlbedoValueCommit = () => {
-        const nextValue = Number.isFinite(globalAlbedoInput.valueAsNumber)
-          ? globalAlbedoInput.valueAsNumber
-          : state.albedo;
-        applyAlbedo(nextValue);
-      }
-
-      globalAlbedoInput.addEventListener("change", onAlbedoValueCommit);
-      globalAlbedoInput.addEventListener("keydown", (event: KeyboardEvent) => {
-        if (event.key === "Enter") {
-          onAlbedoValueCommit();
-        }
-      });
-    }
-
-  }
-
-
   const globalOpacitySlider = document.getElementById("global-opacity-slider") as HTMLInputElement | null;
   const globalOpacityInput = document.getElementById("global-opacity-input") as HTMLInputElement | null;
   if (globalOpacitySlider) {
@@ -166,6 +108,62 @@ export function bindPrimaryViewControls(options: BindPrimaryViewControlsOptions)
       globalOpacityInput.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.key === "Enter") {
           onOpacityValueCommit();
+        }
+      });
+    }
+  }
+
+  const usePathTracingToggle = document.getElementById("usePathTracing") as HTMLButtonElement | null;
+  if (usePathTracingToggle) {
+    const syncToggle = (): void => {
+      usePathTracingToggle.setAttribute("aria-checked", String(state.isPT));
+    };
+    syncToggle();
+
+    usePathTracingToggle.addEventListener("click", () => {
+      state.isPT = !state.isPT;
+      syncToggle();
+      view3D.setVolumeRenderMode(state.isPT ? RenderMode.PATHTRACE : RenderMode.RAYMARCH);
+    });
+  }
+
+  const albedoSaturationSlider = document.getElementById("albedo-saturation-slider") as HTMLInputElement | null;
+  const albedoSaturationInput = document.getElementById("albedo-saturation-input") as HTMLInputElement | null;
+
+  if (albedoSaturationSlider) {
+    const clamp = (value: number) => Math.max(0.0, Math.min(100.0, value));
+    const applyAlbedoSaturation = (albedo: number) => {
+      const clampedAlbedoSaturation = clamp(albedo);
+
+      state.albedoSaturation = clampedAlbedoSaturation;
+      albedoSaturationSlider.value = `${clampedAlbedoSaturation}`;
+      albedoSaturationSlider.style.setProperty("--value", `${clampedAlbedoSaturation}`);
+      if (albedoSaturationInput) {
+        albedoSaturationInput.value = `${clampedAlbedoSaturation}`;
+      }
+      view3D.updateAlbedoSaturation(state.volume, clampedAlbedoSaturation / 100.0);
+    }
+    applyAlbedoSaturation(state.albedoSaturation);
+
+    const onAlbedoSaturationInput = () => {
+      applyAlbedoSaturation(albedoSaturationSlider.valueAsNumber);
+    };
+    
+    albedoSaturationSlider.addEventListener("input", onAlbedoSaturationInput);
+    albedoSaturationSlider.addEventListener("change", onAlbedoSaturationInput);
+    
+    if (albedoSaturationInput) {
+      const onAlbedoSaturationValueCommit = () => {
+        const nextValue = Number.isFinite(albedoSaturationInput.valueAsNumber)
+          ? albedoSaturationInput.valueAsNumber
+          : state.albedoSaturation;
+        applyAlbedoSaturation(nextValue);
+      }
+
+      albedoSaturationInput.addEventListener("change", onAlbedoSaturationValueCommit);
+      albedoSaturationInput.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.key === "Enter") {
+          onAlbedoSaturationValueCommit();
         }
       });
     }

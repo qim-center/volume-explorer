@@ -317,10 +317,12 @@
               <span>Path trace</span>
               <button class="toggle" id="usePathTracing" type="button" role="switch" aria-checked="false" aria-label="Path trace"></button>
             </div>
+
             <div class="row albedo-row" id="albedo-row">
-                <span class="albedo-label">Albedo</span>
-                <input id="global-albedo-slider" class="single-slider" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Global albedo" />
-                <input id="global-albedo-input" class="num opacity-value" type="number" min="0" max="1" step="0.05" value="0.6" aria-label="Global albedo" />
+                <span class="albedo-label">Saturation</span>
+                <input id="albedo-saturation-slider" class="single-slider" type="range" min="0" max="100" step="1" value="60" aria-label="Albedo saturation" />
+                <input id="albedo-saturation-input" class="num albedo-saturation-value" type="number" min="0" max="100" step="1" value="60" aria-label="Albedo saturation" />
+                <span class="albedo-saturation-unit opacity-unit">%</span>
             </div>
           </div>
         </aside>

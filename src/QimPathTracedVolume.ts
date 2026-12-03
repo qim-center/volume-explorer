@@ -37,6 +37,10 @@ import { qimPathTraceUniforms, qimPathTraceFragmentShaderSrc } from "./constants
 import { qimPostProcessFragmentShaderSrc, qimPostProcessUniforms } from "./constants/qimPostProcessShader.js";
 import FusedChannelData from "./FusedChannelData.js";
 
+const KEY_LIGHT_IRRADIANCE: Vector3 = new Vector3(18.0, 18.0, 18.0);
+const FILL_LIGHT_IRRADIANCE: Vector3 = new Vector3(12.0, 12.0, 12.0);
+const BACK_LIGHT_IRRADIANCE: Vector3 = new Vector3(8.0, 8.0, 8.0);
+
 export default class QimPathTracedVolume implements VolumeRenderImpl {
   private settings: VolumeRenderSettings;
 
@@ -243,16 +247,16 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
 
     const lights = [
       {
-        irradiance: new Vector3(18.0, 18.0, 18.0),
-        viewDirection: new Vector3(1.0, -1.0, 1.0).normalize(),
+        irradiance: KEY_LIGHT_IRRADIANCE,
+        viewDirection: new Vector3(1.0, 2.0, 3.0).normalize(),
       },
       {
-        irradiance: new Vector3(12.0, 12.0, 12.0),
-        viewDirection: new Vector3(-1.0, 0.0, 1.0).normalize(),
+        irradiance: FILL_LIGHT_IRRADIANCE,
+        viewDirection: new Vector3(-1.0, 1.0, 0.0).normalize(),
       },
       {
-        irradiance: new Vector3(8.0, 8.0, 8.0),
-        viewDirection: new Vector3(1.0, 1.0, 1.0).normalize(),
+        irradiance: BACK_LIGHT_IRRADIANCE,
+        viewDirection: new Vector3(1.0, 1.0, -1.0).normalize(),
       }
     ];
     const totalLuminosity = lights.reduce((l, light) => l + luminosity(light.irradiance), 0.0);
@@ -267,7 +271,7 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
       }); 
     }
     
-    this.uniforms.albedoScale.value = this.settings.albedo;
+    this.uniforms.albedoSaturation.value = this.settings.albedoSaturation;
 
     this.renderToBuffer.render(renderer, pong);
 

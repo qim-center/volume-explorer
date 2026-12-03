@@ -18,7 +18,7 @@ uniform sampler3D volume;
 uniform vec3 volumeMin;
 uniform vec3 volumeInvSize;
 uniform float majorant;
-uniform float albedoScale;
+uniform float albedoSaturation;
 
 // Roi
 uniform vec3 clippedAabbMin;
@@ -47,6 +47,10 @@ float max3(vec3 v) {
 
 float min3(vec3 v) {
   return min(v.x, min(v.y, v.z));
+}
+
+float mean3(vec3 v) {
+  return (1.0 / 3.0) * (v.x + v.y + v.z);
 }
 
 float sq(float x) {
@@ -182,7 +186,9 @@ void albedoExtinction(float intensity, out vec3 albedo, out float extinction) {
   float u = (intensity - intensityMin) * intensityInvRange;
   vec4 lutValue = texture(lut, vec2(u, 0.5));
 
-  albedo = albedoScale * lutValue.rgb;
+  float grey = mean3(lutValue.rgb);
+  
+  albedo = mix(vec3(grey), lutValue.rgb, albedoSaturation);
   extinction = alphaToExtinctionFactor * lutValue.a;
 }
 
