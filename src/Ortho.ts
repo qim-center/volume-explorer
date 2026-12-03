@@ -115,9 +115,11 @@ export default class Ortho implements VolumeRenderImpl {
 
   private getSliceCoord(axis: Axis): number {
     const axisKey = axis as "x" | "y" | "z";
-    const axisSize = Math.max(1, Math.floor(this.volume.imageInfo.volumeSize[axisKey]));
+    const { subregionSize, subregionOffset } = this.volume.imageInfo;
+    const offset = subregionOffset[axisKey];
+    const axisSize = Math.max(1, Math.floor(subregionSize[axisKey]));
     const maxIndex = Math.max(1, axisSize - 1);
-    const clampedIndex = Math.min(maxIndex, Math.max(0, Math.floor(this.getSliceIndex(axis))));
+    const clampedIndex = Math.min(maxIndex, Math.max(0, Math.floor(this.getSliceIndex(axis)) - offset));
 
     if (axisSize <= 1) {
       return 0.5;
@@ -135,9 +137,12 @@ export default class Ortho implements VolumeRenderImpl {
     private updatePlaneVisibility(): void {
     const { bmin, bmax } = this.settings.bounds;
     for (const plane of this.planes) {
-      const slicePosition = this.getSliceCoord(plane.axis) - 0.5;
+      const axisSize = this.volume.imageInfo.volumeSize[plane.axis as "x" | "y" | "z"];
+      const firstIndex = Math.floor((bmin[plane.axis] + 0.5) * axisSize);
+      const lastIndex = Math.ceil((bmax[plane.axis] + 0.5) * axisSize) - 1;
+      const sliceIndex = Math.floor(this.getSliceIndex(plane.axis));
       const isViewedPlane = plane.axis === this.settings.viewAxis;
-      const isCroppedOut = !isViewedPlane && (slicePosition < bmin[plane.axis] || slicePosition > bmax[plane.axis]);
+      const isCroppedOut = !isViewedPlane && (sliceIndex < firstIndex || sliceIndex > lastIndex);
       plane.mesh.visible = this.settings.visible && !isCroppedOut;
     }
   }

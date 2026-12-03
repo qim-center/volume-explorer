@@ -8,10 +8,11 @@ interface CropSliceManagerOptions {
   getView3D: () => View3d;
   goToZSlice: (slice: number) => boolean;
   onCropRegionApplied?: () => void;
+  onInfo?: (message: string, code: string) => void;
 }
 
 export function createCropSliceManager(options: CropSliceManagerOptions) {
-  const { state, getView3D, goToZSlice, onCropRegionApplied } = options;
+  const { state, getView3D, goToZSlice, onCropRegionApplied, onInfo } = options;
 
   let activeSliceAxis: CropAxis | null = null;
   let isMultiSliceMode = false;
@@ -71,9 +72,17 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     }
   }
 
+  function getSliceRange(axis: CropAxis): { min: number; max: number } {
+    const voxelCount = getAxisVoxelCount(axis);
+    const { min, max } = getStateAxisCropBounds(axis);
+    const first = Math.max(0, Math.min(voxelCount - 1, Math.floor(min * voxelCount)));
+    const last = Math.max(first, Math.min(voxelCount - 1, Math.ceil(max * voxelCount) - 1));
+    return { min: first, max: last };
+  }
+
   function clampSliceIndex(axis: CropAxis, sliceIndex: number): number {
-    const maxSliceIndex = getAxisMaxSliceIndex(axis);
-    return Math.min(maxSliceIndex, Math.max(0, Math.round(sliceIndex)));
+    const { min, max } = getSliceRange(axis);
+    return Math.min(max, Math.max(min, Math.round(sliceIndex)));
   }
 
   function getSliceCropBounds(axis: CropAxis, sliceIndex: number): { min: number; max: number } {
@@ -123,13 +132,6 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     };
   }
 
-  function getEffectiveAxisLoadBounds(axis: CropAxis): { min: number; max: number } {
-    if (isMultiSliceMode || activeSliceAxis === axis) {
-      return { min: 0, max: 1 };
-    }
-    return getStateAxisCropBounds(axis);
-  }
-
   function setUiSectionDisabled(section: HTMLElement | null, isDisabled: boolean) {
     if (!section) {
       return;
@@ -138,27 +140,8 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     section.setAttribute("aria-disabled", isDisabled ? "true" : "false");
   }
 
-  function setCropAxisControlsDisabled(axis: CropAxis, isDisabled: boolean) {
-    const row = document.getElementById(`crop-row-${axis}`) as HTMLElement | null;
-    setUiSectionDisabled(row, isDisabled);
-
-    for (const id of [`crop-${axis}-left`, `crop-${axis}-right`]) {
-      const input = document.getElementById(id) as HTMLInputElement | null;
-      if (input) {
-        input.disabled = isDisabled;
-      }
-    }
-
-    const slider = row?.querySelector(".slider") as HTMLElement | null;
-    slider?.classList.toggle("is-disabled", isDisabled);
-  }
-
   function updateSliceModeControlStates() {
     const isSliceMode = activeSliceAxis !== null || isMultiSliceMode;
-
-    for (const axis of CROP_AXES) {
-      setCropAxisControlsDisabled(axis, activeSliceAxis === axis);
-    }
 
     const opacityRow = document.getElementById("opacity-row") as HTMLElement | null;
     setUiSectionDisabled(opacityRow, isSliceMode);
@@ -203,14 +186,14 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     const axisLetter = document.getElementById("slice-single-axis") as HTMLElement | null;
     const axisValue = document.getElementById("slice-single-value") as HTMLElement | null;
 
-    const maxIndex = getAxisMaxSliceIndex(axis);
+    const range = getSliceRange(axis);
     const nextValue = clampSliceIndex(axis, sliceIndexByAxis[axis]);
     sliceIndexByAxis[axis] = nextValue;
 
     axisLetter?.replaceChildren(axis.toUpperCase());
     axisValue?.replaceChildren(String(nextValue));
-    slider.min = "0";
-    slider.max = `${maxIndex}`;
+    slider.min = `${range.min}`;
+    slider.max = `${range.max}`;
     slider.value = `${nextValue}`;
   }
 
@@ -222,13 +205,13 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
         continue;
       }
 
-      const maxIndex = getAxisMaxSliceIndex(axis);
+      const range = getSliceRange(axis);
       const nextValue = clampSliceIndex(axis, sliceIndexByAxis[axis]);
       sliceIndexByAxis[axis] = nextValue;
 
       valueEl?.replaceChildren(String(nextValue));
-      sliderEl.min = "0";
-      sliderEl.max = `${maxIndex}`;
+      sliderEl.min = `${range.min}`;
+      sliderEl.max = `${range.max}`;
       sliderEl.value = `${nextValue}`;
     }
   }
@@ -270,6 +253,7 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
 
     setHidden(singleRow, false);
     updateSingleSliceUI(activeSliceAxis);
+    setSliceIndexForAxis(activeSliceAxis, sliceIndexByAxis[activeSliceAxis]);
     updateSliceViewCurrentLabel();
     updateSliceModeControlStates();
   }
@@ -315,6 +299,22 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     updateSliceSelectorUI();
   }
 
+  function getSliceIndices(): Record<CropAxis, number> {
+    return { ...sliceIndexByAxis };
+  }
+
+  function setSliceIndices(indices: Partial<Record<CropAxis, number>>) {
+    for (const axis of CROP_AXES) {
+      const index = indices[axis];
+      if (index !== undefined) {
+        sliceIndexByAxis[axis] = clampSliceIndex(axis, index);
+        setSliceIndexForAxis(axis, sliceIndexByAxis[axis]);
+      }
+    }
+    updateSliceSelectorUI();
+    applyCropRegionFromState();
+  }
+
   function resetSliceIndicesForVolume(volume: Volume) {
     for (const axis of CROP_AXES) {
       const axisCount = Math.max(1, Math.floor(volume.imageInfo.volumeSize[axis]));
@@ -325,13 +325,17 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
   }
 
   function applyCropRegionFromState() {
+    if (activeSliceAxis !== null || isMultiSliceMode) {
+      updateSliceSelectorUI();
+    }
+
     const xDisplayBounds = getEffectiveAxisCropBounds("x");
     const yDisplayBounds = getEffectiveAxisCropBounds("y");
     const zDisplayBounds = getEffectiveAxisCropBounds("z");
 
-    const xLoadBounds = getEffectiveAxisLoadBounds("x");
-    const yLoadBounds = getEffectiveAxisLoadBounds("y");
-    const zLoadBounds = getEffectiveAxisLoadBounds("z");
+    const xLoadBounds = getStateAxisCropBounds("x");
+    const yLoadBounds = getStateAxisCropBounds("y");
+    const zLoadBounds = getStateAxisCropBounds("z");
 
     const displayMatchesLoad =
       xDisplayBounds.min === xLoadBounds.min &&
@@ -406,6 +410,15 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
     rightInput.max = `${axisSize}`;
     leftInput.value = `${left}`;
     rightInput.value = `${right}`;
+  }
+
+  function resetCrop() {
+    state.cropXmin = 0;
+    state.cropXmax = 1;
+    state.cropYmin = 0;
+    state.cropYmax = 1;
+    state.cropZmin = 0;
+    state.cropZmax = 1;
   }
 
   function setCropAxisBounds(axis: CropAxis, left: number, right: number) {
@@ -509,23 +522,14 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
       const indexing = `[${z.left}:${z.right}, ${y.left}:${y.right}, ${x.left}:${x.right}]`;
       navigator.clipboard.writeText(indexing);
 
-      const note = document.getElementById("info-note");
-      const message = document.getElementById("info-note-message");
-      if (note && message) {
-        // indexing contains only digits, colons, brackets and spaces, so it is safe to embed directly
-        message.innerHTML = `Coordinates for the cropped region were copied to the clipboard. The values are the following:\n<code>${indexing}</code>`;
-        note.hidden = false;
-      }
+      onInfo?.(
+        "Coordinates for the cropped region were copied to the clipboard. The values are the following:",
+        indexing
+      );
     });
 
     resetCropBtn?.addEventListener("click", () => {
-      state.cropXmin = 0;
-      state.cropXmax = 1;
-      state.cropYmin = 0;
-      state.cropYmax = 1;
-      state.cropZmin = 0;
-      state.cropZmax = 1;
-
+      resetCrop();
       syncCropInputsFromState();
       applyCropRegionFromState();
     });
@@ -567,10 +571,12 @@ export function createCropSliceManager(options: CropSliceManagerOptions) {
   return {
     applyCropRegionFromState,
     getCropAxisBounds,
-    getEffectiveAxisLoadBounds,
+    getSliceIndices,
     remapSliceIndicesForRescaledVolume,
+    resetCrop,
     resetSliceIndicesForVolume,
     setActiveSliceMode,
+    setSliceIndices,
     setupCropControls,
     setupSliceSelectorControls,
     syncCropInputsFromState,

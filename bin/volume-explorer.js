@@ -46,6 +46,7 @@ Options:
       --scale <value>   Initial scale level, for example 0, 1, or last
       --hidden          Start with the controls panel hidden
       --turntable       Enable turntable mode, pausing while hovered
+      --play            Play the time series, pausing while hovered
       --open            Open the browser after starting
       --no-open         Do not open the browser after starting
   -h, --help            Show this help message
@@ -74,7 +75,8 @@ function parseArgs(args) {
     port: undefined,
     scale: undefined,
     src: undefined,
-    turntable: false
+    turntable: false,
+    play: false
   };
 
   for (let i = 0; i < args.length; i += 1) {
@@ -98,6 +100,10 @@ function parseArgs(args) {
     }
     if (arg === "--turntable") {
       options.turntable = true;
+      continue;
+    }
+    if (arg === "--play") {
+      options.play = true;
       continue;
     }
     if (arg === "-p" || arg === "--port") {
@@ -186,6 +192,9 @@ function getLaunchPath(options) {
   }
   if (options.turntable) {
     params.set("turntable", "true");
+  }
+  if (options.play) {
+    params.set("play", "true");
   }
 
   const query = params.toString();

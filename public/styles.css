@@ -264,7 +264,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- error note (below the top bar, only while an error is set) ---------- */
 /* info message = small centered modal with an accent banner, slides up from below */
 .info-note { position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(360px, calc(100vw - 40px)); padding: 20px;
+  width: min(512px, calc(100vw - 40px)); padding: 20px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow-card);
   font-size: 13px; color: var(--ink); line-height: 1.5; overflow: hidden; animation: info-note-in .3s ease-in both; }
 @keyframes info-note-in {
@@ -276,14 +276,35 @@ button { font-family: inherit; cursor: pointer; }
   background: color-mix(in srgb, var(--accent) 14%, #fff); }
 .info-note__title { font-weight: 600; color: var(--accent); }
 .info-note__body { padding-bottom: 2px; }
-.info-note p { margin: 0; white-space: pre-line; }
-.info-note code { display: inline-block; margin-top: 6px; padding: 6px 10px; width: calc(100% - 20px);
-  box-sizing: border-box; border-radius: var(--r-control); background: var(--surface-muted);
-  border: 1px solid var(--border); font: 12px var(--mono); color: var(--ink); white-space: nowrap; }
+.info-note p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .info-note__close { width: 24px; height: 24px; padding: 0; flex: none;
   border: 0; border-radius: var(--r-control); background: none; color: var(--accent);
   display: flex; align-items: center; justify-content: center; }
+.info-note__action { margin-top: 12px; width: 100%; }
+.info-note__action[hidden] { display: none; }
 .info-note__close:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* generic copy button: the value is shown as text with a copy icon inside on the
+   right; on click the icon swaps to a green check (or a red cross, with a hint,
+   if the copy fails). The state classes (.is-copied / .is-error) are set by JS;
+   the icon swap and colour feedback are pure CSS. The standard "copy this value"
+   control — reuse it elsewhere rather than adding bespoke copy UI. */
+.copy-btn { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--r-control); background: var(--surface-muted);
+  color: var(--ink); font: 12px var(--mono); text-align: left; transition: border-color .12s ease; }
+.copy-btn[hidden] { display: none; }
+.copy-btn:hover, .copy-btn:active { border-color: var(--accent); }
+.copy-btn:focus-visible { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.copy-btn__value { flex: 1 1 auto; word-break: break-all; overflow-wrap: anywhere; user-select: all;
+  max-height: 8.5em; overflow-y: auto; }
+.copy-btn__icon { flex: 0 0 auto; display: none; color: var(--label); }
+.copy-btn__icon--copy { display: block; }
+.copy-btn.is-copied { border-color: #14622b; }
+.copy-btn.is-copied .copy-btn__icon--copy, .copy-btn.is-error .copy-btn__icon--copy { display: none; }
+.copy-btn.is-copied .copy-btn__icon--check { display: block; color: #14622b; }
+.copy-btn.is-error { border-color: #9b1c1c; }
+.copy-btn.is-error .copy-btn__icon--error { display: block; color: #9b1c1c; }
 
 /* error message = small centered modal, slides up from below */
 .error-note { position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%);

@@ -26,11 +26,15 @@ import { DATARANGE_UINT8, ColorizeFeature } from "../src/types";
 import FileSaver from "../src/FileSaver";
 import {
   CameraMode,
+  CROP_AXES,
+  CropAxis,
+  cropAxisStateKeys,
   createHistogramSelection,
   createLinearHistogramOpacityPoints,
   createInitialState,
   DEFAULT_TEST_DATA,
 } from "./app/state/stateService";
+import { buildViewLink, Range, readUrlParams, ScaleParam, updateAddressBar, ViewParams } from "./app/state/urlState";
 import { createCropSliceManager } from "./app/crop/cropSliceManager";
 import { createTimeController } from "./app/time/timeController";
 import { exportCroppedVolumeToTiff } from "./app/export/cropExport";
@@ -50,7 +54,7 @@ import { setupViewMode } from "./app/ui/viewMode";
 import { createHistogramController } from "./app/histogram/histogramController";
 import { createColormapController } from "./app/colormap/colormapController";
 import { createLoaderOrchestration } from "./app/loaders/loaderOrchestration";
-import { rgb01ToHex } from "./app/utils/color";
+import { hexToRgb01, rgb01ToHex } from "./app/utils/color";
 import {
   densitySliderToView3D,
   gammaSliderToImageValues,
@@ -67,13 +71,17 @@ const PREFETCH_CONCURRENCY_LIMIT = 3;
 const PREFETCH_DISTANCE: [number, number, number, number] = [5, 5, 5, 5];
 const MAX_PREFETCH_CHUNKS = 25;
 
+// histogram percentiles of the automatic transparency range set when data arrives
+const AUTO_LUT_MIN_PERCENTILE = 0.5;
+const AUTO_LUT_MAX_PERCENTILE = 0.983;
+
 const TEST_DATA = DEFAULT_TEST_DATA as Record<string, TestDataSpec>;
 
-function getMaxActiveRequestsFromUrl(): number {
-  const raw = new URLSearchParams(window.location.search).get("maxActiveRequests");
-  const value = raw ? Number(raw) : NaN;
-  return Number.isInteger(value) && value > 0 ? value : DEFAULT_CONCURRENCY_LIMIT;
-}
+// URL parameters are parsed at start
+const urlParams = readUrlParams();
+// view settings from a shared link, applied at start
+let pendingView: ViewParams | null = Object.keys(urlParams.view).length ? urlParams.view : null;
+let waitingToPlay = urlParams.launch.play ?? false;
 
 let view3D: View3d;
 
@@ -113,13 +121,137 @@ function setUiNote(warning?: string) {
   showNote("error-note", "error-note-message", warning ?? null);
 }
 
-function setUiInfo(message?: string) {
+function setUiInfo(message?: string, options: { code?: string; action?: { label: string; onClick: () => void } } = {}) {
+  const { code, action } = options;
   showNote("info-note", "info-note-message", message ?? null);
+  const codeValue = document.getElementById("info-note-code");
+  const copyButton = document.getElementById("info-note-copy");
+  if (codeValue && copyButton) {
+    copyButton.hidden = !code;
+    codeValue.textContent = code ?? "";
+    if (code) {
+      resetCopyButton(copyButton);
+    }
+  }
+  const button = document.getElementById("info-note-action");
+  if (button) {
+    button.hidden = !action;
+    button.textContent = action?.label ?? "";
+    button.onclick = action
+      ? () => {
+          setUiInfo();
+          action.onClick();
+        }
+      : null;
+  }
+}
+
+// Clipboard helper: the Clipboard API, with an execCommand fallback for
+// non-secure (http) contexts — the same mechanism as the qim platform.
+function copyText(text: string): Promise<void> {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-1000px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    if (ok) {
+      resolve();
+    } else {
+      reject(new Error("copy failed"));
+    }
+  });
+}
+
+const COPY_FEEDBACK_MS = 1600;
+let copyButtonTimer: ReturnType<typeof setTimeout> | undefined;
+
+// Clear the copy button's feedback state back to the idle "copy" icon.
+function resetCopyButton(button: HTMLElement) {
+  if (copyButtonTimer) {
+    clearTimeout(copyButtonTimer);
+    copyButtonTimer = undefined;
+  }
+  button.classList.remove("is-copied", "is-error");
+  button.removeAttribute("title");
+  button.setAttribute("aria-label", "Copy value");
+}
+
+// The single "copy value" button in the info modal: copies its value and swaps
+// the icon to a check (or a red cross, with a hint, on failure) for feedback.
+// The state classes drive the CSS in styles.css (.copy-btn).
+function setupCopyButton() {
+  const button = document.getElementById("info-note-copy");
+  const valueEl = document.getElementById("info-note-code");
+  if (!button || !valueEl) {
+    return;
+  }
+  button.addEventListener("click", () => {
+    const value = valueEl.textContent ?? "";
+    if (copyButtonTimer) {
+      clearTimeout(copyButtonTimer);
+      copyButtonTimer = undefined;
+    }
+    button.classList.remove("is-copied", "is-error");
+    button.removeAttribute("title");
+    button.setAttribute("aria-label", "Copy value");
+    copyText(value)
+      .then(() => {
+        button.classList.add("is-copied");
+        button.setAttribute("aria-label", "Copied to clipboard");
+      })
+      .catch(() => {
+        button.classList.add("is-error");
+        button.title = "Copy failed. Select the value and copy it manually.";
+        button.setAttribute("aria-label", "Copy failed");
+      })
+      .finally(() => {
+        copyButtonTimer = setTimeout(() => {
+          resetCopyButton(button);
+          copyButtonTimer = undefined;
+        }, COPY_FEEDBACK_MS);
+      });
+  });
+}
+
+const describeLocal = (name: string, shape?: number[]): string =>
+  shape ? `${name} (${shape.join(" × ")} voxels)` : name;
+
+// every view parameter needs a label here, so the window summary of what is being copied lists everything 
+const VIEW_LABELS: { [K in keyof Required<ViewParams>]: (value: NonNullable<ViewParams[K]>) => string } = {
+  view: (mode) => `${mode === "ORTHO" ? "Ortho" : mode} view`,
+  slice: (slice) => `Slice ${slice.join(", ")}`,
+  crop: (crop) => `Crop ${crop.map(([lo, hi], i) => `${"xyz"[i]} ${lo}–${hi}`).join(", ")}`,
+  cam: () => "Camera position",
+  colormap: (name) => `Colormap ${name}`,
+  invert: (invert) => (invert ? "Colormap inverted" : "Colormap not inverted"),
+  cmrange: ([lo, hi]) => `Colormap range ${lo}–${hi}`,
+  cmlock: (lock) => (lock ? "Colormap range locked" : "Colormap range unlocked"),
+  transparency: (points) => `Transparency curve (${points.length} points)`,
+  opacity: (opacity) => `Opacity ${opacity}%`,
+  grid: (grid) => (grid ? "Grid shown" : "Grid hidden"),
+  bg: (color) => `Background ${color}`,
+  time: (time) => `Time step ${time}`,
+};
+
+const toBullets = (items: string[]): string => items.map((item) => `• ${item}`).join("\n");
+
+function describeView(view: ViewParams): string[] {
+  return (Object.keys(VIEW_LABELS) as (keyof ViewParams)[])
+    .filter((key) => view[key] !== undefined)
+    .map((key) => (VIEW_LABELS[key] as (value: unknown) => string)(view[key]));
 }
 
 const myState = createInitialState();
 
-const MAX_ACTIVE_REQUESTS = getMaxActiveRequestsFromUrl();
+const MAX_ACTIVE_REQUESTS = urlParams.launch.maxActiveRequests ?? DEFAULT_CONCURRENCY_LIMIT;
 
 const loaderContext = new VolumeLoaderContext(CACHE_MAX_SIZE, MAX_ACTIVE_REQUESTS, PREFETCH_CONCURRENCY_LIMIT);
 
@@ -134,6 +266,7 @@ const cropSliceManager = createCropSliceManager({
     syncCropHandlesFromState();
     updateOmeZarrScaleSelect(myState.volume);
   },
+  onInfo: (message, code) => setUiInfo(message, { code }),
 });
 const timeController = createTimeController({
   state: myState,
@@ -703,14 +836,12 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
     !previousHist || previousHist.getDataMin() !== hist.getDataMin() || previousHist.getDataMax() !== hist.getDataMax();
 
   if (!previousHist) {
-    const LUT_MIN_PERCENTILE = 0.5;
-    const LUT_MAX_PERCENTILE = 0.983;
-    const hmin = hist.findBinOfPercentile(LUT_MIN_PERCENTILE);
-    const hmax = hist.findBinOfPercentile(LUT_MAX_PERCENTILE);
-    const lut = new Lut().createFromMinMax(
-      scaleHistogramBinToLut(v, channelIndex, hmin),
-      scaleHistogramBinToLut(v, channelIndex, hmax)
-    );
+    const hmin = hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE);
+    const hmax = hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE);
+    // 2D views show the plain values; the transparency ramp is only for the 3D view
+    const lut = view3D.isHistogramDisabled()
+      ? new Lut().createNoTransparency()
+      : new Lut().createFromMinMax(scaleHistogramBinToLut(v, channelIndex, hmin), scaleHistogramBinToLut(v, channelIndex, hmax));
     v.setLut(channelIndex, lut);
 
     if (channelIndex === 0) {
@@ -735,6 +866,9 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
       view3D.updateLuts(v);
     }
     updateChannelUI(v, channelIndex);
+  } else {
+    applyColormapToChannel(v, channelIndex);
+    view3D.updateLuts(v);
   }
 
   if (v.isLoaded()) {
@@ -758,6 +892,16 @@ function onChannelDataArrived(v: Volume, channelIndex: number) {
     applyCropRegionFromState();
   }
 
+  if (channelIndex === 0) {
+    restoreViewOnFirstData(v);
+  }
+
+  // `play` launch parameter: playback starts once the volume is loaded
+  if (waitingToPlay && v.isLoaded()) {
+    waitingToPlay = false;
+    timeController.startPlayback();
+  }
+
   view3D.redraw();
 }
 
@@ -776,6 +920,7 @@ function onVolumeCreated(name: string, volume: Volume) {
   view3D.updateDensity(myState.volume, densitySliderToView3D(myState.density));
   view3D.updateExposure(myState.exposure);
   view3D.setBoundingBoxColor(myState.volume, myState.boundingBoxColor);
+  view3D.setShowBoundingBox(myState.volume, myState.showBoundingBox);
 
   // apply a volume transform from an external source:
   if (myJson.transform) {
@@ -796,6 +941,8 @@ function onVolumeCreated(name: string, volume: Volume) {
   updateScenesUI();
   updateZSliceUI(myState.volume);
   resetSliceIndicesForVolume(myState.volume);
+  cropSliceManager.resetCrop();
+  restoreViewOnVolumeCreated(myState.volume);
   syncCropInputsFromState();
   applyCropRegionFromState();
   showChannelUI(myState.volume);
@@ -869,14 +1016,157 @@ function syncColorInputsToState() {
   document.body.style.background = hexValue;
 }
 
+const DEFAULT_STATE = createInitialState();
+let setViewMode: ((mode: CameraMode) => void) | null = null;
+
+const unlessDefault = <T>(value: T, defaultValue: T): T | undefined => (value === defaultValue ? undefined : value);
+
+// links use full-resolution voxel indices
+const rescaleIndex = (index: number, fromSize: number, toSize: number): number =>
+  fromSize > 1 ? Math.round((index / (fromSize - 1)) * (toSize - 1)) : 0;
+
+function captureViewParams(): ViewParams {
+  const volume = myState.volume;
+  const { volumeSize, originalSize } = volume.imageInfo;
+  const mode = currentCameraMode;
+  const slices = cropSliceManager.getSliceIndices();
+  const sliceAxes: CropAxis[] = mode === "ORTHO" ? CROP_AXES : mode === "3D" ? [] : [mode.toLowerCase() as CropAxis];
+  const crop = CROP_AXES.map((axis): Range => {
+    const { min, max } = cropAxisStateKeys[axis];
+    return [Math.floor(myState[min] * originalSize[axis]), Math.ceil(myState[max] * originalSize[axis])];
+  });
+  const isFullCrop = CROP_AXES.every((axis, i) => crop[i][0] === 0 && crop[i][1] === originalSize[axis]);
+  const cam = view3D.getCameraState();
+  const isDefaultCmRange =
+    myState.colormapMin === DEFAULT_STATE.colormapMin && myState.colormapMax === DEFAULT_STATE.colormapMax;
+
+  const view: ViewParams = {
+    view: unlessDefault(mode, "3D"),
+    slice: sliceAxes.length
+      ? sliceAxes.map((axis) => rescaleIndex(slices[axis], volumeSize[axis], originalSize[axis]))
+      : undefined,
+    crop: isFullCrop ? undefined : crop,
+    cam: [...cam.position, ...cam.target, ...cam.up, ...(cam.orthoScale !== undefined ? [cam.orthoScale] : [])],
+    colormap: unlessDefault(myState.colormap, DEFAULT_STATE.colormap),
+    invert: unlessDefault(myState.colormapInverted, DEFAULT_STATE.colormapInverted),
+    cmrange: isDefaultCmRange ? undefined : [myState.colormapMin, myState.colormapMax],
+    cmlock: unlessDefault(myState.colormapRangeMapped, DEFAULT_STATE.colormapRangeMapped),
+    opacity: unlessDefault(Math.round(myState.density), DEFAULT_STATE.density),
+    grid: unlessDefault(myState.showBoundingBox, DEFAULT_STATE.showBoundingBox),
+    bg: unlessDefault(rgb01ToHex(myState.backgroundColor), rgb01ToHex(DEFAULT_STATE.backgroundColor)),
+    time: unlessDefault(myState.currentFrame, 0),
+  };
+
+  // the histogram opacity points are only written when they differ from the automatic ramp
+  if (volume.getChannel(0)?.loaded) {
+    const hist = volume.getHistogram(0);
+    const { points } = histogramSelection;
+    const auto = createLinearHistogramOpacityPoints(
+      hist.findBinOfPercentile(AUTO_LUT_MIN_PERCENTILE),
+      hist.findBinOfPercentile(AUTO_LUT_MAX_PERCENTILE)
+    );
+    const isAuto =
+      points.length === auto.length &&
+      points.every((point, i) => point.bin === auto[i].bin && point.opacity === auto[i].opacity);
+    if (!isAuto) {
+      view.transparency = points.map((point): Range => [hist.getValueFromBinIndex(point.bin), point.opacity]);
+    }
+  }
+  return view;
+}
+
+function applyStateFromView(view: ViewParams) {
+  if (view.colormap && colorizercolormaps[view.colormap]) myState.colormap = view.colormap;
+  if (view.invert !== undefined) myState.colormapInverted = view.invert;
+  if (view.cmrange) [myState.colormapMin, myState.colormapMax] = view.cmrange;
+  if (view.cmlock !== undefined) myState.colormapRangeMapped = view.cmlock;
+  if (view.opacity !== undefined) myState.density = view.opacity;
+  if (view.grid !== undefined) myState.showBoundingBox = view.grid;
+  if (view.bg) myState.backgroundColor = hexToRgb01(view.bg, myState.backgroundColor);
+}
+
+const getShape = (volume: Volume): number[] => {
+  const { x, y, z } = volume.imageInfo.originalSize;
+  return [x, y, z];
+};
+
+// set while local data is opened for a link, the linked view is only applied when the shape matches
+let expectedLocal: { local: string; shape: number[] } | null = null;
+
+function restoreViewOnVolumeCreated(volume: Volume) {
+  const expected = expectedLocal;
+  expectedLocal = null;
+  const shape = getShape(volume);
+  if (expected && pendingView && expected.shape.some((size, i) => size !== shape[i])) {
+    pendingView = null;
+    setUiInfo(
+      `${describeLocal(myState.currentImageName, shape)} does not match the data this link was made with:\n` +
+        `${describeLocal(expected.local, expected.shape)}\n\nThe linked view was not applied.`
+    );
+  }
+
+  const crop = pendingView?.crop;
+  if (!crop) {
+    return;
+  }
+  const size = volume.imageInfo.originalSize;
+  CROP_AXES.forEach((axis, i) => {
+    myState[cropAxisStateKeys[axis].min] = Math.min(1, crop[i][0] / size[axis]);
+    myState[cropAxisStateKeys[axis].max] = Math.min(1, crop[i][1] / size[axis]);
+  });
+}
+
+function restoreViewOnFirstData(volume: Volume) {
+  const view = pendingView;
+  pendingView = null;
+  if (!view) {
+    return;
+  }
+
+  if (view.view) {
+    setViewMode?.(view.view);
+  }
+
+  if (view.time) {
+    timeController.goToFrame(Math.min(view.time, timeController.getNumberOfTimesteps() - 1));
+  }
+
+  const slice = view.slice;
+  if (slice) {
+    const { volumeSize, originalSize } = volume.imageInfo;
+    const mode = currentCameraMode;
+    const isSingleSlice = mode === "X" || mode === "Y" || mode === "Z";
+    const axes: CropAxis[] = slice.length === 3 ? CROP_AXES : isSingleSlice ? [mode.toLowerCase() as CropAxis] : [];
+    const indices: Partial<Record<CropAxis, number>> = {};
+    axes.forEach((axis, i) => {
+      indices[axis] = rescaleIndex(slice[i], originalSize[axis], volumeSize[axis]);
+    });
+    cropSliceManager.setSliceIndices(indices);
+  }
+
+  if (view.transparency) {
+    const hist = volume.getHistogram(0);
+    const toBin = (value: number) => Math.max(0, Math.min(hist.getNumBins(), hist.findFractionalBinOfValue(value)));
+    histogramSelection.points = view.transparency
+      .map(([value, opacity]) => ({ bin: toBin(value), opacity }))
+      .sort((a, b) => a.bin - b.bin);
+    histogramController?.applyHistogramLutFromBins(0);
+  }
+
+  if (view.cam) {
+    const c = view.cam;
+    view3D.setCameraState({
+      position: [c[0], c[1], c[2]],
+      target: [c[3], c[4], c[5]],
+      up: [c[6], c[7], c[8]],
+      orthoScale: c[9],
+    });
+  }
+}
+
 function main() {
   const ui = getAppUiElements();
-  const urlParams = new URLSearchParams(window.location.search);
-  const turntableParam = urlParams.get("turntable")?.trim().toLowerCase();
-  const colormapParam = urlParams.get("colormap")?.trim();
-  if (colormapParam && colorizercolormaps[colormapParam]) {
-    myState.colormap = colormapParam;
-  }
+  applyStateFromView(urlParams.view);
 
   const el = ui.viewerPanel;
   if (!el) {
@@ -922,7 +1212,7 @@ function main() {
     });
   }
 
-  if (turntableParam === "true") {
+  if (urlParams.launch.turntable) {
     const appLayout = document.querySelector(".app");
     view3D.setAutoRotate(true);
     appLayout?.addEventListener("mouseenter", () => {
@@ -933,10 +1223,23 @@ function main() {
     });
   }
 
+  if (urlParams.launch.play) {
+    const appLayout = document.querySelector(".app");
+    appLayout?.addEventListener("mouseenter", () => {
+      timeController.stopPlayback();
+    });
+    appLayout?.addEventListener("mouseleave", () => {
+      if (!waitingToPlay) {
+        timeController.startPlayback();
+      }
+    });
+  }
+
   const setScaleError = (warning?: string) => setUiNote(warning);
 
   // levels that don't fit are disabled in the dropdown, so any level picked here can be loaded
   const applyScaleLevel = async (level?: number): Promise<void> => {
+    updateAddressBar({ scale: level });
     await myState.volume.updateRequiredData({ useExplicitLevel: level !== undefined, multiscaleLevel: level });
   };
 
@@ -956,6 +1259,7 @@ function main() {
     if (error instanceof Error && error.message === SCALE_TOO_LARGE_MESSAGE) {
       setScaleError(SCALE_TOO_LARGE_MESSAGE);
       scaleSelectApi?.setSelection("auto");
+      updateAddressBar({ scale: undefined });
     }
   });
 
@@ -966,34 +1270,14 @@ function main() {
 
   const setSourceError = (warning?: string) => setUiNote(warning);
 
-  const bindSource = (nextSource?: string): string => {
-    const params = new URLSearchParams(window.location.search);
-    const source = (nextSource ?? params.get("src") ?? "").trim();
-
-    if (source) {
-      params.set("src", source);
-    } else {
-      params.delete("src");
-    }
-    window.history.replaceState(null, "", `?${params.toString()}`);
-
-    if (sourceUrlInput) {
-      sourceUrlInput.value = source;
-    }
-
-    return source;
-  };
-
   const clearView = () => {
     view3D.removeAllVolumes();
     view3D.redraw();
   };
 
-  const loadFromCurrentSource = async (isInitialLoad = false) => {
-    let source = bindSource();
-
-    if (isInitialLoad && !source) {
-      source = bindSource(defaultSource);
+  const loadSource = async (source: string, scale?: ScaleParam) => {
+    if (sourceUrlInput) {
+      sourceUrlInput.value = source;
     }
 
     if (!source) {
@@ -1016,7 +1300,13 @@ function main() {
       setScaleError();
       setSourceError();
       setVolumeLoading(true);
-      await loadTestData("url", { type, url: source });
+      await loadTestData("url", { type, url: source }, scale);
+      updateAddressBar({
+        src: source,
+        scale: myState.volume.loadSpecRequired.useExplicitLevel ? scale : undefined,
+        local: undefined,
+        shape: undefined,
+      });
     } catch (error) {
       console.error(error);
       setSourceError(getSourceLoadErrorMessage(error));
@@ -1032,13 +1322,29 @@ function main() {
       return;
     }
 
-    // clear src param in URL and input box for local files
-    bindSource("");
+    const linked = readUrlParams().data;
+    const skippedView = pendingView && linked.local && file.name !== linked.local ? linked.local : null;
+    if (!linked.local || skippedView) {
+      pendingView = null;
+    }
+    expectedLocal = pendingView && linked.local && linked.shape ? { local: linked.local, shape: linked.shape } : null;
+
+    if (sourceUrlInput) {
+      sourceUrlInput.value = "";
+    }
     try {
       setScaleError();
       setSourceError();
+      setUiInfo();
       setVolumeLoading(true);
       await loadTestData(file.name, { type, url: "", file });
+      updateAddressBar({ src: undefined, scale: undefined, local: file.name, shape: getShape(myState.volume) });
+      if (skippedView) {
+        setUiInfo(
+          `${file.name} is not the file this link was made with:\n${describeLocal(skippedView, linked.shape)}` +
+            "\n\nThe linked view was not applied."
+        );
+      }
     } catch (error) {
       console.error(error);
       setSourceError(`Could not load "${file.name}"`);
@@ -1070,17 +1376,16 @@ function main() {
   });
 
   sourceUrlInput?.addEventListener("input", () => {
-    bindSource(sourceUrlInput.value);
     setSourceError();
-  });
-  window.addEventListener("popstate", () => {
-    bindSource();
   });
 
   const triggerSourceLoad = async () => {
-    const source = bindSource(sourceUrlInput?.value);
+    const source = sourceUrlInput?.value.trim() ?? "";
     if (!source) return;
-    await loadFromCurrentSource();
+    const current = readUrlParams().data;
+    pendingView = null;
+    setUiInfo();
+    await loadSource(source, source === current.src ? current.scale : undefined);
   };
 
   sourceForm?.addEventListener("submit", async (event) => {
@@ -1171,6 +1476,7 @@ function main() {
   // error/info modals: dismiss via their X button or Escape
   document.getElementById("error-note-close")?.addEventListener("click", () => setUiNote());
   document.getElementById("info-note-close")?.addEventListener("click", () => setUiInfo());
+  setupCopyButton();
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       setUiNote();
@@ -1218,7 +1524,7 @@ function main() {
   histogramController.setupInteractions();
 
   if (ui.viewSegmented) {
-    setupViewMode({
+    setViewMode = setupViewMode({
       segmented: ui.viewSegmented,
       view3D,
       onModeChange: (mode) => {
@@ -1276,10 +1582,48 @@ function main() {
       scrim: ui.menuScrim,
       onView3D: () => view3D,
       onExportCroppedVolume: exportCroppedVolume,
+      onCopyViewLink: () => {
+        const data = readUrlParams().data;
+        const view = pendingView ?? captureViewParams();
+        const link = buildViewLink(data, view);
+        // Copy immediately (the menu action is named for it); the copy button in
+        // the info modal is the visible fallback with its own feedback.
+        void copyText(link).catch(() => {
+          /* copy failed: the copy button in the modal lets the user retry */
+        });
+        setUiInfo(
+          "The URL was copied to the clipboard. It contains information about the dataset and appearance settings, so the same view can be shared.",
+          { code: link }
+        );
+      },
     });
   }
 
-  void loadFromCurrentSource(true);
+  const invalidNote = urlParams.invalid.length
+    ? `Some settings were ignored because their values are invalid: ${urlParams.invalid.join(", ")}.`
+    : undefined;
+
+  const linkedLocal = urlParams.data.src ? undefined : urlParams.data.local;
+  if (linkedLocal) {
+    const restores = pendingView ? describeView(pendingView) : [];
+    setUiInfo(
+      [
+        `This link was made with local data:\n${describeLocal(linkedLocal, urlParams.data.shape)}`,
+        restores.length ? `Open it to continue with this view:\n${toBullets(restores)}` : "Open it to continue.",
+        invalidNote,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      { action: { label: `Open ${linkedLocal}…`, onClick: () => sourceFileInput?.click() } }
+    );
+    return;
+  }
+
+  if (invalidNote) {
+    setUiInfo(invalidNote);
+  }
+
+  void loadSource(urlParams.data.src ?? defaultSource, urlParams.data.scale);
 }
 
 document.body.onload = () => {

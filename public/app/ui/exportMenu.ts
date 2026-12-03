@@ -4,10 +4,11 @@ interface SetupExportMenuOptions {
   scrim: HTMLElement;
   onView3D: () => { capture: (callback: (dataUrl: string) => void) => void } | null;
   onExportCroppedVolume: () => void;
+  onCopyViewLink: () => void;
 }
 
 export function setupExportMenu(options: SetupExportMenuOptions): void {
-  const { button, menu, scrim, onView3D, onExportCroppedVolume } = options;
+  const { button, menu, scrim, onView3D, onExportCroppedVolume, onCopyViewLink } = options;
 
   const isOpen = (): boolean => !menu.hidden;
 
@@ -51,7 +52,7 @@ export function setupExportMenu(options: SetupExportMenuOptions): void {
     }
 
     if (action === "copy-view-link") {
-      void navigator.clipboard?.writeText(window.location.href);
+      onCopyViewLink();
     }
   };
 

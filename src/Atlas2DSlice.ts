@@ -76,10 +76,11 @@ export default class Atlas2DSlice implements VolumeRenderImpl {
       // If the slice is outside the current loaded subregion, defer until the subregion is updated
       this.sliceUpdateWaiting = true;
     } else {
-      this.setUniform("Z_SLICE", slice);
+      const localSlice = slice - regionMinZ;
+      this.setUniform("Z_SLICE", localSlice);
       const slices = Math.max(1, this.volume.imageInfo.subregionSize.z);
       const denom = Math.max(1, slices - 1);
-      const coord = slices <= 1 ? 0.5 : slice / denom;
+      const coord = slices <= 1 ? 0.5 : localSlice / denom;
       this.setUniform("sliceCoord", coord);
       this.sliceUpdateWaiting = false;
     }
