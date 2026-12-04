@@ -377,8 +377,13 @@ void main()
   
   float transmittance;
   vec3 radiance = estimateRadianceAndTransmittance(rayOrigin, rayDirection, transmittance, randState);
-   
   float opacity = 1.0 - transmittance;
+
+  if (any(isinf(radiance))) {
+    radiance = vec3(0.0);
+  }
+  radiance = max(radiance, 0.0);
+  opacity = clamp(opacity, 0.0, 1.0);
 
   vec4 previousEstimate = texelFetch(previous, ivec2(fragIndices), 0);
   vec4 newEstimate = mix(previousEstimate, vec4(radiance, opacity), sampleWeight);
