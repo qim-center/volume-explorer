@@ -118,7 +118,7 @@ export default class VolumeDrawable {
     switch (options.renderMode) {
       case RenderMode.PATHTRACE:
         this.renderMode = RenderMode.PATHTRACE;
-        this.volumeRendering = new PathTracedVolume(this.volume, this.settings);
+        this.volumeRendering = new QimPathTracedVolume(this.volume, this.settings);
         break;
       case RenderMode.ORTHO:
       case RenderMode.SLICE: // default to raymarch even when slice is selected
@@ -558,7 +558,7 @@ export default class VolumeDrawable {
   setRenderUpdateListener(callback?: (iteration: number) => void): void {
     this.renderUpdateListener = callback;
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).setRenderUpdateListener(callback);
+      (this.volumeRendering as QimPathTracedVolume).setRenderUpdateListener(callback);
     }
   }
 
@@ -855,20 +855,20 @@ export default class VolumeDrawable {
 
   onStartControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onStartControls();
+      (this.volumeRendering as QimPathTracedVolume).onStartControls();
     }
   }
 
   onChangeControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onChangeControls();
+      (this.volumeRendering as QimPathTracedVolume).onChangeControls();
     }
     this.pickRendering?.viewpointMoved();
   }
 
   onEndControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onEndControls();
+      (this.volumeRendering as QimPathTracedVolume).onEndControls();
     }
   }
 
@@ -879,7 +879,7 @@ export default class VolumeDrawable {
 
   onCameraChanged(fov: number, focalDistance: number, apertureSize: number): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).updateCamera(fov, focalDistance, apertureSize);
+      (this.volumeRendering as QimPathTracedVolume).updateCamera(fov, focalDistance, apertureSize);
     }
     this.pickRendering?.viewpointMoved();
   }
