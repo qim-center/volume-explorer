@@ -61,7 +61,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------- top bar ---------- */
 .topbar {
   position: absolute; z-index: 6; top: var(--gap-edge); left: var(--gap-edge); right: var(--gap-edge);
-  height: var(--topbar-h); padding: 0 12px 0 20px;
+  height: var(--topbar-h); padding: 0 12px;
   display: flex; align-items: center; gap: 16px;
 }
 .source { flex: 1; max-width: 520px; display: flex; align-items: center; gap: 8px;
@@ -90,6 +90,7 @@ button { font-family: inherit; cursor: pointer; }
 .btn-export { min-height: 40px; margin-left: 6px; padding: 0 14px; border: 0; border-radius: var(--r-control);
   display: flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; font: 500 13px var(--font); flex: none; }
 .btn-export:hover { filter: brightness(0.92); }
+.topbar > .btn-export { margin-left: 0; }
 .btn-export__chevron { opacity: .7; display: inline-block; transition: transform .2s; }
 .btn-export[aria-expanded="true"] .btn-export__chevron { transform: rotate(180deg); }
 
@@ -254,6 +255,7 @@ button { font-family: inherit; cursor: pointer; }
 .menu-scrim { position: absolute; inset: 0; z-index: 4; }
 .menu { position: absolute; z-index: 7; top: 88px; right: var(--gap-edge); width: 248px; padding: 6px;
   background: var(--surface); border: 1px solid var(--menu-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.menu--start { left: var(--gap-edge); right: auto; }
 .menu__item { width: 100%; padding: 11px 12px; border: 0; border-radius: var(--r-control); background: none;
   display: flex; justify-content: space-between; align-items: center; font: 13px var(--font); color: var(--ink); text-align: left; }
 .menu__item:hover, .menu__item:focus-visible { background: var(--surface-muted); }
