@@ -34,7 +34,7 @@ import {
 } from "./zarr_utils/utils.js";
 import type { PrefetchDirection, SubscriberId, TCZYX, ZarrSource, NumericZarrArray } from "./zarr_utils/types.js";
 import { VolumeLoadError, VolumeLoadErrorType, wrapVolumeLoadError } from "./VolumeLoadError.js";
-import wrapArray, { RelaxedFetchStore } from "./zarr_utils/wrappers.js";
+import wrapArray, { FileMapStore, RelaxedFetchStore } from "./zarr_utils/wrappers.js";
 import { assertMetadataHasMultiscales, toOMEZarrMetaV4, validateOMEZarrMetadata } from "./zarr_utils/validation.js";
 import { remapUri } from "../utils/url_utils.js";
 
@@ -156,13 +156,15 @@ class OMEZarrLoader extends ThreadableVolumeLoader {
    * @param cache A cache to use for storing fetched data. If not provided, a new cache will be created.
    * @param queue A queue to use for managing requests. If not provided, a new queue will be created.
    * @param fetchOptions Options to configure (pre)fetching behavior.
+   * @param files Local files to read
    */
   static async createLoader(
     urls: string | string[],
     scenes: number | number[] = 0,
     cache?: VolumeCache,
     queue?: SubscribableRequestQueue,
-    fetchOptions?: ZarrLoaderFetchOptions
+    fetchOptions?: ZarrLoaderFetchOptions,
+    files?: Map<string, File>
   ): Promise<OMEZarrLoader> {
     // Setup queue and store, get basic metadata
     if (!queue) {
@@ -173,7 +175,7 @@ class OMEZarrLoader extends ThreadableVolumeLoader {
 
     // Create one `ZarrSource` per URL
     const sourceProms = urlsArr.map(async (url, i) => {
-      const store = new RelaxedFetchStore(url);
+      const store = files ? new FileMapStore(files) : new RelaxedFetchStore(url);
       const root = zarr.root(store);
 
       const group = await zarr

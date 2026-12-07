@@ -60,6 +60,15 @@ export default function wrapArray<
   });
 }
 
+export class FileMapStore implements AsyncReadable {
+  constructor(private files: Map<string, File>) {}
+
+  async get(key: AbsolutePath): Promise<Uint8Array | undefined> {
+    const file = this.files.get(key.slice(1));
+    return file ? new Uint8Array(await file.arrayBuffer()) : undefined;
+  }
+}
+
 export class RelaxedFetchStore extends FetchStore {
   constructor(baseUrl: string, options?: RequestInit) {
     super(baseUrl, options);

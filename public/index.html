@@ -91,6 +91,14 @@
           Import Local File
         </button>
         <input id="source-file-input" type="file" accept=".tif,.tiff,.h5,.hdf5" hidden />
+        <button
+          id="source-folder-button"
+          class="btn-import"
+          type="button"
+          title="Select an OME-Zarr folder (.zarr / .ome.zarr)">
+          Import Local OME-Zarr
+        </button>
+        <input id="source-folder-input" type="file" webkitdirectory hidden />
 
         <div class="topbar__right">
           <span class="topbar__label" id="ome-zarr-scale-label">OME-Zarr scale</span>

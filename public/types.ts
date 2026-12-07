@@ -12,6 +12,8 @@ export interface TestDataSpec {
   url: string | string[] | string[][];
   // local file picked by the user (TIFF or HDF5, one file)
   file?: File;
+  // local OME-Zarr folder picked by the user
+  files?: Map<string, File>;
   /** Optional fallback for JSON volumes which don't specify a value for `times` */
   times?: number;
   /** data type for procedural only */
