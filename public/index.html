@@ -56,6 +56,26 @@
         </div>
       </div>
 
+      <div id="url-dialog" class="info-note" role="dialog" aria-labelledby="url-dialog-title" hidden>
+        <div class="info-note__banner">
+          <span class="info-note__title" id="url-dialog-title">Load from Public URL</span>
+          <button id="url-dialog-close" class="info-note__close" type="button" aria-label="Close">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <path d="M4 4 l8 8 M12 4 l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <form id="source-form" class="source">
+          <input
+            id="source-url-input"
+            class="source__url"
+            type="text"
+            placeholder="Paste URL"
+            aria-label="Source URL" />
+          <button id="source-load-button" class="btn-load" type="submit">Load</button>
+        </form>
+      </div>
+
       <div id="error-note" class="error-note" role="alert" aria-live="polite" hidden>
         <div class="error-note__banner">
           <span class="error-note__title">Error</span>
@@ -72,30 +92,15 @@
 
       <!-- ======================= TOP BAR ======================= -->
       <header class="card topbar" id="topbar">
-        <form id="source-form" class="source">
-          <input
-            id="source-url-input"
-            class="source__url"
-            type="text"
-            placeholder="Paste URL"
-            aria-label="Source URL" />
-          <button id="source-load-button" class="btn-load" type="submit">Load from URL</button>
-        </form>
-        <button
-          id="source-file-button"
-          class="btn-import"
-          type="button"
-          title="Supported files: .tif, .tiff, .ome.tif, .ome.tiff, .h5, .hdf5">
-          Import Local File
+        <button id="import-button" class="btn-export" type="button" aria-haspopup="true" aria-expanded="false">
+          Import
+          <span class="btn-export__chevron" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="12" height="12">
+              <path d="M4 6 l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
         </button>
         <input id="source-file-input" type="file" accept=".tif,.tiff,.h5,.hdf5" hidden />
-        <button
-          id="source-folder-button"
-          class="btn-import"
-          type="button"
-          title="Select an OME-Zarr folder (.zarr / .ome.zarr)">
-          Import Local OME-Zarr
-        </button>
         <input id="source-folder-input" type="file" webkitdirectory hidden />
 
         <div class="topbar__right">
@@ -328,8 +333,20 @@
         </div>
       </aside>
 
-      <!-- ======================= EXPORT MENU (rendered while open) ======================= -->
+      <!-- ======================= IMPORT / EXPORT MENUS (rendered while open) ======================= -->
       <div class="menu-scrim" id="menu-scrim" hidden></div>
+      <div class="card menu menu--start" id="import-menu" role="menu" aria-label="Import options" hidden>
+        <button class="menu__item" type="button" role="menuitem" data-action="url">
+          Load from Public URL <span class="menu__hint">↗</span>
+        </button>
+        <button class="menu__item" type="button" role="menuitem" data-action="file">
+          Import File <span class="menu__hint">.h5 .tif</span>
+        </button>
+        <button class="menu__item" type="button" role="menuitem" data-action="ome-zarr">
+          Import OME-Zarr storage <span class="menu__hint">.zarr</span>
+        </button>
+      </div>
+
       <div class="card menu" id="export-menu" role="menu" aria-label="Export options" hidden>
         <button class="menu__item" type="button" role="menuitem" data-action="screenshot">
           Screenshot <span class="menu__hint">PNG</span>

@@ -4,13 +4,15 @@ export interface AppUiElements {
   sourceUrlInput: HTMLInputElement | null;
   sourceForm: HTMLFormElement | null;
   sourceLoadButton: HTMLButtonElement | null;
-  sourceFileButton: HTMLButtonElement | null;
   sourceFileInput: HTMLInputElement | null;
-  sourceFolderButton: HTMLButtonElement | null;
   sourceFolderInput: HTMLInputElement | null;
   omeZarrScaleSelect: HTMLButtonElement | null;
   omeZarrScaleSelectText: HTMLElement | null;
   omeZarrScaleOptions: HTMLUListElement | null;
+  importButton: HTMLButtonElement | null;
+  importMenu: HTMLElement | null;
+  urlDialog: HTMLElement | null;
+  urlDialogClose: HTMLButtonElement | null;
   exportButton: HTMLButtonElement | null;
   exportMenu: HTMLElement | null;
   menuScrim: HTMLElement | null;
@@ -49,13 +51,15 @@ export function getAppUiElements(doc: Document = document): AppUiElements {
     sourceUrlInput: byId("source-url-input"),
     sourceForm: byId("source-form"),
     sourceLoadButton: byId("source-load-button"),
-    sourceFileButton: byId("source-file-button"),
     sourceFileInput: byId("source-file-input"),
-    sourceFolderButton: byId("source-folder-button"),
     sourceFolderInput: byId("source-folder-input"),
     omeZarrScaleSelect: byId("ome-zarr-scale-select"),
     omeZarrScaleSelectText: byId("ome-zarr-scale-select-text"),
     omeZarrScaleOptions: byId("ome-zarr-scale-options"),
+    importButton: byId("import-button"),
+    importMenu: byId("import-menu"),
+    urlDialog: byId("url-dialog"),
+    urlDialogClose: byId("url-dialog-close"),
     exportButton: byId("export-button"),
     exportMenu: byId("export-menu"),
     menuScrim: byId("menu-scrim"),

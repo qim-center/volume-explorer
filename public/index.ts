@@ -48,6 +48,7 @@ import { bindRenderControls, bindPrimaryViewControls } from "./app/ui/eventBinde
 import { setupRangeFillSync } from "./app/ui/sliderFill";
 import { getAppUiElements } from "./app/ui/elementRegistry";
 import { setupExportMenu } from "./app/ui/exportMenu";
+import { setupImportMenu } from "./app/ui/importMenu";
 import { setupPanelCollapse } from "./app/ui/panelCollapse";
 import { setupScaleSelect } from "./app/ui/scaleSelect";
 import { setupViewMode } from "./app/ui/viewMode";
@@ -1366,7 +1367,6 @@ function main() {
   };
 
   const sourceFileInput = ui.sourceFileInput;
-  ui.sourceFileButton?.addEventListener("click", () => sourceFileInput?.click());
   sourceFileInput?.addEventListener("change", () => {
     const file = sourceFileInput.files?.[0];
     sourceFileInput.value = "";
@@ -1376,7 +1376,6 @@ function main() {
   });
 
   const sourceFolderInput = ui.sourceFolderInput;
-  ui.sourceFolderButton?.addEventListener("click", () => sourceFolderInput?.click());
   sourceFolderInput?.addEventListener("change", () => {
     const fileList = sourceFolderInput.files;
     if (fileList?.length) {
@@ -1401,9 +1400,40 @@ function main() {
     setSourceError();
   });
 
+  const urlDialog = ui.urlDialog;
+  const closeUrlDialog = () => {
+    if (urlDialog) {
+      urlDialog.hidden = true;
+    }
+  };
+  const openUrlDialog = () => {
+    if (urlDialog) {
+      urlDialog.hidden = false;
+      sourceUrlInput?.focus();
+    }
+  };
+  ui.urlDialogClose?.addEventListener("click", closeUrlDialog);
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && urlDialog && !urlDialog.hidden) {
+      closeUrlDialog();
+    }
+  });
+
+  if (ui.importButton && ui.importMenu && ui.menuScrim) {
+    setupImportMenu({
+      button: ui.importButton,
+      menu: ui.importMenu,
+      scrim: ui.menuScrim,
+      onLoadUrl: openUrlDialog,
+      onImportFile: () => sourceFileInput?.click(),
+      onImportOmeZarr: () => sourceFolderInput?.click(),
+    });
+  }
+
   const triggerSourceLoad = async () => {
     const source = sourceUrlInput?.value.trim() ?? "";
     if (!source) return;
+    closeUrlDialog();
     const current = readUrlParams().data;
     pendingView = null;
     setUiInfo();
@@ -1636,7 +1666,15 @@ function main() {
       ]
         .filter(Boolean)
         .join("\n\n"),
-      { action: { label: `Open ${linkedLocal}…`, onClick: () => sourceFileInput?.click() } }
+      {
+        action: {
+          label: `Open ${linkedLocal}…`,
+          onClick: () =>
+            [VolumeFileFormat.TIFF, VolumeFileFormat.H5].includes(pathToFileType(linkedLocal))
+              ? sourceFileInput?.click()
+              : sourceFolderInput?.click(),
+        },
+      }
     );
     return;
   }
