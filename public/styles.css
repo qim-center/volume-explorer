@@ -64,7 +64,6 @@ button { font-family: inherit; cursor: pointer; }
   height: var(--topbar-h); padding: 0 12px 0 20px;
   display: flex; align-items: center; gap: 16px;
 }
-.topbar__title { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .source { flex: 1; max-width: 520px; display: flex; align-items: center; gap: 8px;
   padding: 4px 4px 4px 14px; border-radius: var(--r-control); background: var(--surface-muted); }
 .source__url { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent;
@@ -354,6 +353,7 @@ button { font-family: inherit; cursor: pointer; }
   border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-card);
   color: var(--label); text-decoration: none; }
 .version-badge__logo { flex: none; display: block; }
+.version-badge__name { font: 500 10px var(--font); white-space: nowrap; }
 .version-badge__version { font: 10px var(--mono); color: var(--label); }
 .version-badge:hover { color: var(--ink); }
 .version-badge:hover .version-badge__version { color: var(--ink); }
