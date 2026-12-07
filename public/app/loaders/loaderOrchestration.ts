@@ -96,6 +96,12 @@ export function createLoaderOrchestration(options: LoaderOrchestrationOptions) {
       }
     }
 
+    if (data.files) {
+      const name = data.url as string;
+      const fetchOptions = { maxPrefetchDistance: prefetchDistance, maxPrefetchChunks };
+      return [await loaderContext.createLoader(name, { fileType: data.type, zarrFiles: data.files, fetchOptions })];
+    }
+
     const loaderOptions: Partial<CreateLoaderOptions> = {};
     if (Array.isArray(data.url)) {
       const fetchOptions = {

@@ -27,6 +27,7 @@ export type CreateLoaderOptions = {
   fetchOptions?: ZarrLoaderFetchOptions;
   rawArrayOptions?: RawArrayLoaderOptions;
   h5Options?: H5LoaderOptions;
+  zarrFiles?: Map<string, File>;
 };
 
 export function pathToFileType(path: string): VolumeFileFormat {
@@ -63,7 +64,8 @@ export async function createVolumeLoader(
         options?.scene,
         options?.cache,
         options?.queue,
-        options?.fetchOptions
+        options?.fetchOptions,
+        options?.zarrFiles
       );
     case VolumeFileFormat.JSON:
       return new JsonImageInfoLoader(path, options?.cache);

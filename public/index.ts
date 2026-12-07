@@ -1315,15 +1315,9 @@ function main() {
     }
   };
 
-  const loadLocalFile = async (file: File) => {
-    const type = pathToFileType(file.name);
-    if (type !== VolumeFileFormat.TIFF && type !== VolumeFileFormat.H5) {
-      setSourceError("Unsupported file type. Supported local files: .tif, .tiff, .ome.tif, .ome.tiff, .h5, .hdf5");
-      return;
-    }
-
+  const loadLocal = async (name: string, spec: TestDataSpec) => {
     const linked = readUrlParams().data;
-    const skippedView = pendingView && linked.local && file.name !== linked.local ? linked.local : null;
+    const skippedView = pendingView && linked.local && name !== linked.local ? linked.local : null;
     if (!linked.local || skippedView) {
       pendingView = null;
     }
@@ -1337,20 +1331,38 @@ function main() {
       setSourceError();
       setUiInfo();
       setVolumeLoading(true);
-      await loadTestData(file.name, { type, url: "", file });
-      updateAddressBar({ src: undefined, scale: undefined, local: file.name, shape: getShape(myState.volume) });
+      await loadTestData(name, spec);
+      updateAddressBar({ src: undefined, scale: undefined, local: name, shape: getShape(myState.volume) });
       if (skippedView) {
         setUiInfo(
-          `${file.name} is not the file this link was made with:\n${describeLocal(skippedView, linked.shape)}` +
+          `${name} is not the file this link was made with:\n${describeLocal(skippedView, linked.shape)}` +
             "\n\nThe linked view was not applied."
         );
       }
     } catch (error) {
       console.error(error);
-      setSourceError(`Could not load "${file.name}"`);
+      setSourceError(`Could not load "${name}"`);
       clearView();
       setVolumeLoading(false);
     }
+  };
+
+  const loadLocalFile = (file: File) => {
+    const type = pathToFileType(file.name);
+    if (type !== VolumeFileFormat.TIFF && type !== VolumeFileFormat.H5) {
+      setSourceError("Unsupported file type. Supported local files: .tif, .tiff, .ome.tif, .ome.tiff, .h5, .hdf5");
+      return;
+    }
+    void loadLocal(file.name, { type, url: "", file });
+  };
+
+  const loadLocalZarr = (fileList: FileList) => {
+    const name = fileList[0].webkitRelativePath.split("/")[0];
+    const files = new Map<string, File>();
+    for (const file of Array.from(fileList)) {
+      files.set(file.webkitRelativePath.slice(name.length + 1), file);
+    }
+    void loadLocal(name, { type: VolumeFileFormat.ZARR, url: name, files });
   };
 
   const sourceFileInput = ui.sourceFileInput;
@@ -1361,6 +1373,16 @@ function main() {
     if (file) {
       void loadLocalFile(file);
     }
+  });
+
+  const sourceFolderInput = ui.sourceFolderInput;
+  ui.sourceFolderButton?.addEventListener("click", () => sourceFolderInput?.click());
+  sourceFolderInput?.addEventListener("change", () => {
+    const fileList = sourceFolderInput.files;
+    if (fileList?.length) {
+      loadLocalZarr(fileList);
+    }
+    sourceFolderInput.value = "";
   });
 
   let selectOnMouseUp = false;
