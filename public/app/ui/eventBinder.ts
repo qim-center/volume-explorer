@@ -2,6 +2,7 @@ import { View3d } from "../../../src";
 import { State } from "../../types";
 import { densitySliderToView3D } from "../utils/math";
 import { hexToRgb01, rgb01ToHex } from "../utils/color";
+import { RenderMode } from "../../../src/types";
 
 interface BindPrimaryViewControlsOptions {
   state: State;
@@ -107,6 +108,62 @@ export function bindPrimaryViewControls(options: BindPrimaryViewControlsOptions)
       globalOpacityInput.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.key === "Enter") {
           onOpacityValueCommit();
+        }
+      });
+    }
+  }
+
+  const usePathTracingToggle = document.getElementById("usePathTracing") as HTMLButtonElement | null;
+  if (usePathTracingToggle) {
+    const syncToggle = (): void => {
+      usePathTracingToggle.setAttribute("aria-checked", String(state.isPT));
+    };
+    syncToggle();
+
+    usePathTracingToggle.addEventListener("click", () => {
+      state.isPT = !state.isPT;
+      syncToggle();
+      view3D.setVolumeRenderMode(state.isPT ? RenderMode.PATHTRACE : RenderMode.RAYMARCH);
+    });
+  }
+
+  const albedoSaturationSlider = document.getElementById("albedo-saturation-slider") as HTMLInputElement | null;
+  const albedoSaturationInput = document.getElementById("albedo-saturation-input") as HTMLInputElement | null;
+
+  if (albedoSaturationSlider) {
+    const clamp = (value: number) => Math.max(0.0, Math.min(100.0, value));
+    const applyAlbedoSaturation = (albedo: number) => {
+      const clampedAlbedoSaturation = clamp(albedo);
+
+      state.albedoSaturation = clampedAlbedoSaturation;
+      albedoSaturationSlider.value = `${clampedAlbedoSaturation}`;
+      albedoSaturationSlider.style.setProperty("--value", `${clampedAlbedoSaturation}`);
+      if (albedoSaturationInput) {
+        albedoSaturationInput.value = `${clampedAlbedoSaturation}`;
+      }
+      view3D.updateAlbedoSaturation(state.volume, clampedAlbedoSaturation / 100.0);
+    }
+    applyAlbedoSaturation(state.albedoSaturation);
+
+    const onAlbedoSaturationInput = () => {
+      applyAlbedoSaturation(albedoSaturationSlider.valueAsNumber);
+    };
+    
+    albedoSaturationSlider.addEventListener("input", onAlbedoSaturationInput);
+    albedoSaturationSlider.addEventListener("change", onAlbedoSaturationInput);
+    
+    if (albedoSaturationInput) {
+      const onAlbedoSaturationValueCommit = () => {
+        const nextValue = Number.isFinite(albedoSaturationInput.valueAsNumber)
+          ? albedoSaturationInput.valueAsNumber
+          : state.albedoSaturation;
+        applyAlbedoSaturation(nextValue);
+      }
+
+      albedoSaturationInput.addEventListener("change", onAlbedoSaturationValueCommit);
+      albedoSaturationInput.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.key === "Enter") {
+          onAlbedoSaturationValueCommit();
         }
       });
     }

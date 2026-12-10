@@ -66,6 +66,7 @@ export function createInitialState(): State {
     aperture: 0.0,
     fov: 20,
     focalDistance: 4.0,
+    albedoSaturation: 60,
 
     lights: [new Light(SKY_LIGHT), new Light(AREA_LIGHT)],
 

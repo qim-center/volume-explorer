@@ -35,6 +35,7 @@ import Atlas2DSlice from "./Atlas2DSlice.js";
 import Ortho from "./Ortho.js";
 import { VolumeRenderSettings, SettingsFlags, Axis } from "./VolumeRenderSettings.js";
 import ContourPass from "./ContourPass.js";
+import QimPathTracedVolume from "./QimPathTracedVolume.js";
 
 type ColorArray = [number, number, number];
 type ColorObject = { r: number; g: number; b: number };
@@ -117,7 +118,7 @@ export default class VolumeDrawable {
     switch (options.renderMode) {
       case RenderMode.PATHTRACE:
         this.renderMode = RenderMode.PATHTRACE;
-        this.volumeRendering = new PathTracedVolume(this.volume, this.settings);
+        this.volumeRendering = new QimPathTracedVolume(this.volume, this.settings);
         break;
       case RenderMode.ORTHO:
       case RenderMode.SLICE: // default to raymarch even when slice is selected
@@ -557,7 +558,7 @@ export default class VolumeDrawable {
   setRenderUpdateListener(callback?: (iteration: number) => void): void {
     this.renderUpdateListener = callback;
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).setRenderUpdateListener(callback);
+      (this.volumeRendering as QimPathTracedVolume).setRenderUpdateListener(callback);
     }
   }
 
@@ -718,6 +719,12 @@ export default class VolumeDrawable {
     this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
   }
 
+  setAlbedoSaturation(albedo: number): void {
+    this.settings.albedoSaturation = albedo;
+    this.volumeRendering.updateSettings(this.settings, SettingsFlags.MATERIAL);
+    this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
+  }
+
   /**
    * Get the global density of the volume data
    */
@@ -848,20 +855,20 @@ export default class VolumeDrawable {
 
   onStartControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onStartControls();
+      (this.volumeRendering as QimPathTracedVolume).onStartControls();
     }
   }
 
   onChangeControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onChangeControls();
+      (this.volumeRendering as QimPathTracedVolume).onChangeControls();
     }
     this.pickRendering?.viewpointMoved();
   }
 
   onEndControls(): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).onEndControls();
+      (this.volumeRendering as QimPathTracedVolume).onEndControls();
     }
   }
 
@@ -872,7 +879,7 @@ export default class VolumeDrawable {
 
   onCameraChanged(fov: number, focalDistance: number, apertureSize: number): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).updateCamera(fov, focalDistance, apertureSize);
+      (this.volumeRendering as QimPathTracedVolume).updateCamera(fov, focalDistance, apertureSize);
     }
     this.pickRendering?.viewpointMoved();
   }
@@ -970,7 +977,7 @@ export default class VolumeDrawable {
     // create new
     switch (newRenderMode) {
       case RenderMode.PATHTRACE:
-        this.volumeRendering = new PathTracedVolume(this.volume, this.settings);
+        this.volumeRendering = new QimPathTracedVolume(this.volume, this.settings);
         this.volume.updateRequiredData({ subregion: new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1)) });
         this.volumeRendering.setRenderUpdateListener(this.renderUpdateListener);
         break;

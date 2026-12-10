@@ -71,6 +71,7 @@ export class VolumeRenderSettings {
   public specular: [number, number, number][];
   public emissive: [number, number, number][];
   public glossiness: number[];
+  public albedoSaturation: number;
 
   // ROI
   public bounds: Bounds;
@@ -109,6 +110,7 @@ export class VolumeRenderSettings {
     this.gammaMax = 1.0;
     this.density = 0;
     this.brightness = 0;
+    this.albedoSaturation = 0.5;
     this.showBoundingBox = false;
     this.gridPhysicalSpacing = 0;
     this.bounds = {

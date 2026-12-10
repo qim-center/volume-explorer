@@ -738,6 +738,16 @@ export class View3d {
     this.image?.setDensity(density);
     this.redraw();
   }
+  
+  /**
+   * Set the albedo saturation of the medium - applies to QIM pathtraced render mode only
+   * @param {Object} volume,
+   * @param {number} albedoSaturation 0..1 UI slider value
+   */
+  updateAlbedoSaturation(volume: Volume, albedoSaturation: number): void {
+    this.image?.setAlbedoSaturation(albedoSaturation);
+    this.redraw();
+  }
 
   /**
    * Set the shading method - applies to pathtraced render mode only

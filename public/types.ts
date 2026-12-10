@@ -38,6 +38,7 @@ export interface State {
   aperture: number;
   fov: number;
   focalDistance: number;
+  albedoSaturation: number;
 
   lights: Light[];
 
