@@ -761,6 +761,7 @@ export class View3d {
     this.redraw();
   }
 
+
   /**
    * Set the shading method - applies to pathtraced render mode only
    * @param {Object} volume
