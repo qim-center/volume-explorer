@@ -245,17 +245,27 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
 
     const luminosity = (irradiance: Vector3) => irradiance.dot(new Vector3(0.2126, 0.7152, 0.0722));
 
+    const degToRad = (degrees: number) => (degrees * Math.PI) / 180.0;
+    const keyLightAzimuth = degToRad(this.settings.keyLightAzimuth);
+    const keyLightElevation = degToRad(this.settings.keyLightElevation);
+    // light direction in camera-relative world space
+    const keyLightDirection = new Vector3(
+      Math.sin(keyLightAzimuth) * Math.cos(keyLightElevation),
+      Math.sin(keyLightElevation),
+      Math.cos(keyLightAzimuth) * Math.cos(keyLightElevation),
+    );
+
     const lights = [
       {
-        irradiance: KEY_LIGHT_IRRADIANCE,
-        viewDirection: new Vector3(1.0, 2.0, 3.0).normalize(),
+        irradiance: KEY_LIGHT_IRRADIANCE.clone().multiplyScalar(this.settings.lightIntensity),
+        viewDirection: keyLightDirection,
       },
       {
-        irradiance: FILL_LIGHT_IRRADIANCE,
+        irradiance: FILL_LIGHT_IRRADIANCE.clone().multiplyScalar(this.settings.lightIntensity),
         viewDirection: new Vector3(-1.0, 1.0, 0.0).normalize(),
       },
       {
-        irradiance: BACK_LIGHT_IRRADIANCE,
+        irradiance: BACK_LIGHT_IRRADIANCE.clone().multiplyScalar(this.settings.lightIntensity),
         viewDirection: new Vector3(1.0, 1.0, -1.0).normalize(),
       }
     ];
@@ -267,15 +277,16 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
       this.uniforms.lights.value.push({
         irradiance: lights[i].irradiance,
         direction: lights[i].viewDirection.clone().applyMatrix3(invCameraRotationMatrix),
-        pdf: luminosity(lights[i].irradiance) / totalLuminosity,
-      }); 
+        // if all lights are disabled, fall back to an equal split so sampling stays finite
+        pdf: totalLuminosity > 0.0 ? luminosity(lights[i].irradiance) / totalLuminosity : 1.0 / 3.0,
+      });
     }
-    
+
     this.uniforms.albedoSaturation.value = this.settings.albedoSaturation;
 
     this.renderToBuffer.render(renderer, pong);
 
-    // post processing will be done by ThreeJsPanel 
+    // post processing will be done by ThreeJsPanel
     // (since this.get3DObject returns the post process quad),
     // so we just need to set the relevant uniforms.
     this.postProcessUniforms.rawImage.value = pong.texture;

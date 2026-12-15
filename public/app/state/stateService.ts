@@ -67,6 +67,10 @@ export function createInitialState(): State {
     fov: 20,
     focalDistance: 4.0,
     albedoSaturation: 60,
+    // path tracing master light intensity, percentage of each light's base irradiance
+    pathTraceLightIntensity: 100,
+    keyLightAzimuth: 18,
+    keyLightElevation: 35,
 
     lights: [new Light(SKY_LIGHT), new Light(AREA_LIGHT)],
 
