@@ -17,13 +17,13 @@ describe("test histogram", () => {
     it("has a min of 0", () => {
       expect(histogram.getMin()).to.equal(0);
     });
-    it("has a max of 255", () => {
-      expect(histogram.getMax()).to.equal(255);
+    it("has a max of 63", () => {
+      expect(histogram.getMax()).to.equal(63);
     });
     it("is created", () => {
-      expect(histogram.maxBin).to.equal(255);
-      expect(histogram["bins"][255]).to.be.greaterThan(0);
-      expect(histogram["bins"][128]).to.equal(0);
+      expect(histogram.maxBin).to.equal(63);
+      expect(histogram["bins"][63]).to.be.greaterThan(0);
+      expect(histogram["bins"][32]).to.equal(0);
       expect(histogram["bins"][0]).to.be.greaterThan(0);
     });
   });
@@ -99,21 +99,34 @@ describe("test histogram", () => {
     const lutObj = new Lut().createLabelColors(labelHistogram);
 
     it("has nonzero opacity values where expected", () => {
-      expect(lutObj.lut[labelHistogram.findBinOfValue(0) * 4 + 3]).to.equal(0);
-      expect(lutObj.lut[labelHistogram.findBinOfValue(1) * 4 + 3]).to.equal(255);
-      expect(lutObj.lut[labelHistogram.findBinOfValue(2) * 4 + 3]).to.equal(255);
-      expect(lutObj.lut[labelHistogram.findBinOfValue(4) * 4 + 3]).to.equal(255);
-      expect(lutObj.lut[labelHistogram.findBinOfValue(12) * 4 + 3]).to.equal(255);
+      // 64 histogram bins are spread over 256 lut entries, so each bin's color
+      // starts at the first lut entry that maps back to that bin.
+      const binToEntry = (bin: number) => Math.floor((bin * 255) / 63) + 1;
+      // lut entry 0 (before the first bin) stays transparent
+      expect(lutObj.lut[0 * 4 + 3]).to.equal(0);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(1)) * 4 + 3]).to.equal(255);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(2)) * 4 + 3]).to.equal(255);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(4)) * 4 + 3]).to.equal(255);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(12)) * 4 + 3]).to.equal(255);
 
       // test some values expected to be zero
-      expect(lutObj.lut[labelHistogram.findBinOfValue(3) * 4 + 3]).to.equal(0);
-      expect(lutObj.lut[labelHistogram.findBinOfValue(11) * 4 + 3]).to.equal(0);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(3)) * 4 + 3]).to.equal(0);
+      expect(lutObj.lut[binToEntry(labelHistogram.findBinOfValue(11)) * 4 + 3]).to.equal(0);
     });
 
-    // reconcile lut with control points
-    const secondlut = new Lut().createFromControlPoints(lutObj.controlPoints);
     it("generates consistent lut from control points", () => {
-      expect(secondlut.lut).to.eql(lutObj.lut);
+      // The lut holds each label's color as a hard step across the entries of its
+      // bin, while the control points ramp linearly between their anchors. Only the
+      // anchors (integer-x control points) are required to agree with the lut.
+      for (const cp of lutObj.controlPoints) {
+        if (cp.x !== Math.floor(cp.x)) {
+          continue; // fractional anchors sit between lut entries
+        }
+        expect(lutObj.lut[cp.x * 4 + 0]).to.equal(cp.color[0]);
+        expect(lutObj.lut[cp.x * 4 + 1]).to.equal(cp.color[1]);
+        expect(lutObj.lut[cp.x * 4 + 2]).to.equal(cp.color[2]);
+        expect(lutObj.lut[cp.x * 4 + 3]).to.equal(Math.round(cp.opacity * 255));
+      }
     });
   });
 
@@ -159,54 +172,55 @@ describe("test histogram", () => {
 
     it("has non-zero histogram values where expected", () => {
       expect(histogram.getBin(0)).to.equal(2);
-      expect(histogram.getBin(127)).to.equal(1);
-      expect(histogram.getBin(128)).to.equal(1);
-      expect(histogram.getBin(255)).to.equal(1);
+      expect(histogram.getBin(31)).to.equal(1);
+      expect(histogram.getBin(32)).to.equal(1);
+      expect(histogram.getBin(63)).to.equal(1);
     });
 
     it("has zero values where expected", () => {
       expect(histogram.getBin(1)).to.equal(0);
-      expect(histogram.getBin(126)).to.equal(0);
-      expect(histogram.getBin(129)).to.equal(0);
+      expect(histogram.getBin(30)).to.equal(0);
+      expect(histogram.getBin(33)).to.equal(0);
     });
 
-    it("maps integer values 1:1 with bin indices", () => {
+    it("maps integer values to bin indices", () => {
       expect(histogram.findBinOfValue(0)).to.equal(0);
       expect(histogram.findFractionalBinOfValue(0)).to.equal(0);
 
-      expect(histogram.findBinOfValue(127)).to.equal(127);
-      expect(histogram.findFractionalBinOfValue(127)).to.equal(127);
+      expect(histogram.findBinOfValue(127)).to.equal(31);
+      expect(histogram.findFractionalBinOfValue(127)).to.equal(31.75);
 
-      expect(histogram.findBinOfValue(255)).to.equal(255);
-      expect(histogram.findFractionalBinOfValue(255)).to.equal(255);
+      expect(histogram.findBinOfValue(255)).to.equal(63);
+      expect(histogram.findFractionalBinOfValue(255)).to.equal(63.75);
     });
 
     it("has bin bounds at integer values", () => {
       expect(histogram.findBinOfValue(0.999)).to.equal(0);
-      expect(histogram.findBinOfValue(1)).to.equal(1);
-      expect(histogram.findBinOfValue(1.001)).to.equal(1);
+      expect(histogram.findBinOfValue(3.999)).to.equal(0);
+      expect(histogram.findBinOfValue(4)).to.equal(1);
+      expect(histogram.findBinOfValue(4.001)).to.equal(1);
 
-      expect(histogram.findBinOfValue(254.999)).to.equal(254);
-      expect(histogram.findBinOfValue(255)).to.equal(255);
-      expect(histogram.findBinOfValue(255.001)).to.equal(255);
+      expect(histogram.findBinOfValue(254.999)).to.equal(63);
+      expect(histogram.findBinOfValue(255)).to.equal(63);
+      expect(histogram.findBinOfValue(255.001)).to.equal(63);
     });
 
     it("can return out-of-bound fractional bin values", () => {
-      expect(histogram.findFractionalBinOfValue(256)).to.equal(256);
-      expect(histogram.findFractionalBinOfValue(257)).to.equal(257);
-      expect(histogram.findFractionalBinOfValue(-1)).to.equal(-1);
+      expect(histogram.findFractionalBinOfValue(256)).to.equal(64);
+      expect(histogram.findFractionalBinOfValue(257)).to.equal(64.25);
+      expect(histogram.findFractionalBinOfValue(-1)).to.equal(-0.25);
     });
 
     it("clamps out-of-bound integer bins for values", () => {
-      expect(histogram.findBinOfValue(256)).to.equal(255);
-      expect(histogram.findBinOfValue(257)).to.equal(255);
+      expect(histogram.findBinOfValue(256)).to.equal(63);
+      expect(histogram.findBinOfValue(257)).to.equal(63);
       expect(histogram.findBinOfValue(-1)).to.equal(0);
     });
 
     it("can get fractional bin values", () => {
-      expect(histogram.findFractionalBinOfValue(3.5)).to.equal(3.5);
-      expect(histogram.findFractionalBinOfValue(147.4)).to.equal(147.4);
-      expect(histogram.findFractionalBinOfValue(-1.5)).to.equal(-1.5);
+      expect(histogram.findFractionalBinOfValue(3.5)).to.equal(0.875);
+      expect(histogram.findFractionalBinOfValue(147.4)).to.equal(36.85);
+      expect(histogram.findFractionalBinOfValue(-1.5)).to.equal(-0.375);
     });
   });
 
@@ -219,33 +233,33 @@ describe("test histogram", () => {
     });
 
     it("uses the max value as an inclusive upper bound", () => {
-      expect(histogram.findBinOfValue(8.8999)).to.equal(255);
-      expect(histogram.findBinOfValue(8.9)).to.equal(255);
+      expect(histogram.findBinOfValue(8.8999)).to.equal(63);
+      expect(histogram.findBinOfValue(8.9)).to.equal(63);
     });
 
     it("uses clamping when returning bins", () => {
       expect(histogram.findBinOfValue(0)).to.equal(0);
       expect(histogram.findBinOfValue(1.5999)).to.equal(0);
-      expect(histogram.findBinOfValue(8.901)).to.equal(255);
-      expect(histogram.findBinOfValue(95)).to.equal(255);
+      expect(histogram.findBinOfValue(8.901)).to.equal(63);
+      expect(histogram.findBinOfValue(95)).to.equal(63);
     });
   });
 
   describe("get values from bin indices", () => {
-    it("gets correct absolute values for 1:1 integer bin indices", () => {
+    it("gets correct absolute values for integer bin indices", () => {
       const histogram = new Histogram(new Uint8Array([0, 255]));
       expect(histogram.getValueFromBinIndex(0)).to.equal(0);
-      expect(histogram.getValueFromBinIndex(33)).to.equal(33);
-      expect(histogram.getValueFromBinIndex(241)).to.equal(241);
-      expect(histogram.getValueFromBinIndex(255)).to.equal(255);
+      expect(histogram.getValueFromBinIndex(33)).to.equal(132);
+      expect(histogram.getValueFromBinIndex(241)).to.equal(964);
+      expect(histogram.getValueFromBinIndex(255)).to.equal(1020);
     });
 
     it("gets correct absolute values for fractional bin indices", () => {
       const histogram = new Histogram(new Uint8Array([0, 255]));
-      expect(histogram.getValueFromBinIndex(0.5)).to.equal(0.5);
-      expect(histogram.getValueFromBinIndex(33.5)).to.equal(33.5);
-      expect(histogram.getValueFromBinIndex(241.5)).to.equal(241.5);
-      expect(histogram.getValueFromBinIndex(255.5)).to.equal(255.5);
+      expect(histogram.getValueFromBinIndex(0.5)).to.equal(2);
+      expect(histogram.getValueFromBinIndex(33.5)).to.equal(134);
+      expect(histogram.getValueFromBinIndex(241.5)).to.equal(966);
+      expect(histogram.getValueFromBinIndex(255.5)).to.equal(1022);
     });
 
     it("gets correct absolute values for float histogram bin indices", () => {

@@ -152,13 +152,8 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
     }
     this.settings = newSettings;
 
-    // Update resolution
-    if (dirtyFlags & SettingsFlags.SAMPLING) {
-
-    }
-
     if (dirtyFlags & SettingsFlags.TRANSFORM) {
-      
+      // no-op: the QIM path tracer does not use the volume transform
     }
 
     if (dirtyFlags & SettingsFlags.MATERIAL) {
@@ -179,11 +174,11 @@ export default class QimPathTracedVolume implements VolumeRenderImpl {
     }
 
     if (dirtyFlags & SettingsFlags.MASK_ALPHA) {
-
+      // no-op: masking is not used by the QIM path tracer
     }
 
     if (dirtyFlags & SettingsFlags.VIEW) {
-      
+      // no-op: the QIM path tracer does not use the view settings
     }
 
     if (dirtyFlags & SettingsFlags.SAMPLING) {
