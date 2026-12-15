@@ -17,7 +17,7 @@ export enum SettingsFlags {
   ROI = 0b000001000,
   /** parameters: maskAlpha */
   MASK_ALPHA = 0b000010000,
-  /** parameters: density, diffuse, specular, emissive, glossiness */
+  /** parameters: density, diffuse, specular, emissive, glossiness, albedoSaturation, light intensity, key light azimuth/elevation */
   MATERIAL = 0b000100000,
   /** parameters: resolution, useInterpolation, pixelSamplingRate, primaryRayStepSize, secondaryRayStepSize*/
   SAMPLING = 0b001000000,
@@ -72,6 +72,9 @@ export class VolumeRenderSettings {
   public emissive: [number, number, number][];
   public glossiness: number[];
   public albedoSaturation: number;
+  public lightIntensity: number;
+  public keyLightAzimuth: number;
+  public keyLightElevation: number;
 
   // ROI
   public bounds: Bounds;
@@ -111,6 +114,11 @@ export class VolumeRenderSettings {
     this.density = 0;
     this.brightness = 0;
     this.albedoSaturation = 0.5;
+    // QIM path tracer master light intensity, scales all three lights (base irradiance is fixed per light)
+    this.lightIntensity = 1.0;
+    // Key light direction in degrees, camera-relative
+    this.keyLightAzimuth = 18.0;
+    this.keyLightElevation = 35.0;
     this.showBoundingBox = false;
     this.gridPhysicalSpacing = 0;
     this.bounds = {

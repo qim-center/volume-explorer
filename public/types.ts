@@ -35,6 +35,9 @@ export interface State {
   fov: number;
   focalDistance: number;
   albedoSaturation: number;
+  pathTraceLightIntensity: number;
+  keyLightAzimuth: number;
+  keyLightElevation: number;
 
   lights: Light[];
 

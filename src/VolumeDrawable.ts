@@ -16,7 +16,6 @@ import { Pane } from "tweakpane";
 
 import MeshVolume from "./MeshVolume.js";
 import RayMarchedAtlasVolume from "./RayMarchedAtlasVolume.js";
-import PathTracedVolume from "./PathTracedVolume.js";
 import PickVolume from "./PickVolume.js";
 import { LUT_ARRAY_LENGTH } from "./Lut.js";
 import Volume from "./Volume.js";
@@ -562,10 +561,9 @@ export default class VolumeDrawable {
     }
   }
 
-  updateShadingMethod(isbrdf: boolean): void {
-    if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).updateShadingMethod(isbrdf ? 1 : 0);
-    }
+  updateShadingMethod(_isbrdf: boolean): void {
+    // The QIM path tracer always uses a phase-function material, so BRDF shading
+    // (which only existed in the removed legacy path tracer) is a no-op.
   }
 
   updateMaterial(): void {
@@ -721,6 +719,20 @@ export default class VolumeDrawable {
 
   setAlbedoSaturation(albedo: number): void {
     this.settings.albedoSaturation = albedo;
+    this.volumeRendering.updateSettings(this.settings, SettingsFlags.MATERIAL);
+    this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
+  }
+
+  /**
+   * Update the path tracing light.
+   * @param lightIntensity 0..1 master intensity, scales all lights
+   * @param keyAzimuth key light azimuth in degrees (0..360)
+   * @param keyElevation key light elevation in degrees (-90..90)
+   */
+  setPathTraceLighting(lightIntensity: number, keyAzimuth: number, keyElevation: number): void {
+    this.settings.lightIntensity = lightIntensity;
+    this.settings.keyLightAzimuth = keyAzimuth;
+    this.settings.keyLightElevation = keyElevation;
     this.volumeRendering.updateSettings(this.settings, SettingsFlags.MATERIAL);
     this.pickRendering?.updateSettings(this.settings, SettingsFlags.MATERIAL);
   }
@@ -944,7 +956,9 @@ export default class VolumeDrawable {
 
   updateLights(state: Light[]): void {
     if (this.renderMode === RenderMode.PATHTRACE) {
-      (this.volumeRendering as PathTracedVolume).updateLights(state);
+      // the QIM path tracer uses its own camera-relative light rig (see setPathTraceLighting),
+      // so the legacy Light[] rig is only forwarded as a progress reset
+      (this.volumeRendering as QimPathTracedVolume).updateLights(state);
     }
   }
 

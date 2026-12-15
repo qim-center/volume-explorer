@@ -249,7 +249,7 @@ vec3 sampleDirectIncidentRadiance(vec3 position, out float pdf, out vec3 radianc
 // float evaluatePhaseFunction(vec3 wi, vec3 wo) {
 //   float cosTheta = dot(wi, wo);
 //   float denom = 1.0 + sq(anisotropy) + 2.0 * anisotropy * cosTheta;
-//   return 1.0 / (4.0 * pi) * (1.0 - sq(anisotropy)) / (denom * sqrt(denom)); 
+//   return 1.0 / (4.0 * pi) * (1.0 - sq(anisotropy)) / (denom * sqrt(denom));
 // }
 float evaluatePhaseFunction(vec3 wi, vec3 wo) {
   return 1.0 / (4.0 * pi);
@@ -259,12 +259,12 @@ float evaluatePhaseFunction(vec3 wi, vec3 wo) {
 // Samples wo from the phase function p(wi, wo)
 // Also computes the value of the phase function
 // vec3 samplePhaseFunction(vec3 wo, out float pdf, out float phase, inout uint randState) {
-//   if (abs(anisotropy) < 1.0e-3) {    
+//   if (abs(anisotropy) < 1.0e-3) {
 //     phase = 1.0 / (4.0 * pi);
 //     pdf = phase;
 //     return sampleSphere(randState);
 //   }
-  
+
 //   float u = rnd(randState);
 //   float twoAnisotropy = 2.0 * anisotropy;
 //   float anisotropySq = sq(anisotropy);

@@ -750,6 +750,18 @@ export class View3d {
   }
 
   /**
+   * Set the path tracing light - applies to QIM pathtraced render mode only
+   * @param {Object} volume
+   * @param {number} lightIntensity 0..1 master intensity, scales all lights
+   * @param {number} keyAzimuth degrees, 0..360
+   * @param {number} keyElevation degrees, -90..90
+   */
+  updatePathTraceLighting(volume: Volume, lightIntensity: number, keyAzimuth: number, keyElevation: number): void {
+    this.image?.setPathTraceLighting(lightIntensity, keyAzimuth, keyElevation);
+    this.redraw();
+  }
+
+  /**
    * Set the shading method - applies to pathtraced render mode only
    * @param {Object} volume
    * @param {number} isbrdf 0: brdf, 1: isotropic phase function, 2: mixed

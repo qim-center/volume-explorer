@@ -168,6 +168,64 @@ export function bindPrimaryViewControls(options: BindPrimaryViewControlsOptions)
       });
     }
   }
+
+  // Path tracing light: one apply function shared by all light sliders,
+  // so each slider only writes its own state field and re-applies the whole light.
+  const applyPathTraceLighting = (): void => {
+    view3D.updatePathTraceLighting(
+      state.volume,
+      state.pathTraceLightIntensity / 100.0,
+      state.keyLightAzimuth,
+      state.keyLightElevation
+    );
+  };
+
+  const bindLightSlider = (
+    sliderId: string,
+    inputId: string,
+    stateKey: "pathTraceLightIntensity" | "keyLightAzimuth" | "keyLightElevation",
+    min: number,
+    max: number
+  ): void => {
+    const slider = document.getElementById(sliderId) as HTMLInputElement | null;
+    if (!slider) {
+      return;
+    }
+    const input = document.getElementById(inputId) as HTMLInputElement | null;
+
+    const clamp = (value: number) => Math.max(min, Math.min(max, value));
+    const apply = (value: number) => {
+      const clamped = clamp(value);
+      state[stateKey] = clamped;
+      slider.value = `${clamped}`;
+      if (input) {
+        input.value = `${clamped}`;
+      }
+      applyPathTraceLighting();
+    };
+    apply(state[stateKey]);
+
+    const onSliderInput = () => apply(slider.valueAsNumber);
+    slider.addEventListener("input", onSliderInput);
+    slider.addEventListener("change", onSliderInput);
+
+    if (input) {
+      const onValueCommit = () => {
+        const nextValue = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : state[stateKey];
+        apply(nextValue);
+      };
+      input.addEventListener("change", onValueCommit);
+      input.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.key === "Enter") {
+          onValueCommit();
+        }
+      });
+    }
+  };
+
+  bindLightSlider("key-light-slider", "key-light-input", "pathTraceLightIntensity", 0, 100);
+  bindLightSlider("light-azimuth-slider", "light-azimuth-input", "keyLightAzimuth", 0, 360);
+  bindLightSlider("light-elevation-slider", "light-elevation-input", "keyLightElevation", -90, 90);
 }
 
 export function bindRenderControls(options: BindRenderControlsOptions): void {
